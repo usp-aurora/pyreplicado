@@ -44,13 +44,3 @@ class Settings(BaseSettings):
         default=False,
         description="Log all SQL statements to stdout. Never enable in production.",
     )
-
-    # Schema generation (used by make sync-schema only, not at runtime)
-    tables: str = Field(
-        default=(
-            "COLEGIADO,CURRICULOGR,CURSOGR,DISCIPLINAGR,GRADECURRICULAR,"
-            "HISTESCOLARGR,MINISTRANTE,PERIODOHORARIO,REQUISITOGR,TURMAGR,"
-            "VINCULOPESSOAUSP,CAMPUS,ENDUSP,UNIDADE"
-        ),
-        description="Comma-separated list of tables for make sync-schema.",
-    )

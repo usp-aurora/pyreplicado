@@ -1,13 +1,18 @@
+-include .env
+
+TABLES := $(shell uv run python -c \
+	"ts=[l.strip()[2:] for l in open('src/pyreplicado/tables.yaml') if l.strip().startswith('- ')]; print(','.join(ts))")
+
 .PHONY: sync-schema lint format typecheck test test-all install ci
 
 # ── Schema ────────────────────────────────────────────────────────────────────
 
 sync-schema:
 	@echo "Regenerating schema from live database..."
-	@echo "Tables: $(PYREPLICADO_TABLES)"
+	@echo "Tables: $(TABLES)"
 	sqlacodegen "$(PYREPLICADO_DATABASE_URL)" \
 		--generator declarative \
-		--tables "$(PYREPLICADO_TABLES)" \
+		--tables "$(TABLES)" \
 		--outfile src/pyreplicado/schema/_generated.py
 	@echo ""
 	@echo "Done. Next steps:"
@@ -39,7 +44,7 @@ test-all:
 # ── Setup ─────────────────────────────────────────────────────────────────────
 
 install:
-	pip install -e ".[dev,mssql]"
+	uv sync --extra dev
 
 # ── CI ────────────────────────────────────────────────────────────────────────
 
