@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select, text
 
-from pyreplicado import Client, CursoGrRow
+from pyreplicado import Client, CURSOGR
 
 
 class TestFakeMode:
@@ -13,25 +13,25 @@ class TestFakeMode:
 
     def test_session_returns_seeded_rows(self, client: Client) -> None:
         with client.session() as session:
-            rows = session.scalars(select(CursoGrRow)).all()
+            rows = session.scalars(select(CURSOGR)).all()
         assert len(rows) > 0
 
     def test_fake_data_is_reproducible(self) -> None:
         c1, c2 = Client(), Client()
         with c1.session() as s1, c2.session() as s2:
-            names1 = [r.nomcur for r in s1.scalars(select(CursoGrRow)).all()]
-            names2 = [r.nomcur for r in s2.scalars(select(CursoGrRow)).all()]
+            names1 = [r.nomcur for r in s1.scalars(select(CURSOGR)).all()]
+            names2 = [r.nomcur for r in s2.scalars(select(CURSOGR)).all()]
         assert names1 == names2
 
 
 class TestSession:
     def test_filter_returns_subset(self, client: Client) -> None:
         with client.session() as session:
-            all_rows = session.scalars(select(CursoGrRow)).all()
+            all_rows = session.scalars(select(CURSOGR)).all()
             if all_rows:
                 target = all_rows[0].codcur
                 filtered = session.scalars(
-                    select(CursoGrRow).where(CursoGrRow.codcur == target)
+                    select(CURSOGR).where(CURSOGR.codcur == target)
                 ).all()
                 assert all(r.codcur == target for r in filtered)
 
@@ -57,21 +57,21 @@ class TestReadOnlyEnforcement:
 
 class TestIterate:
     def test_iterate_yields_all_rows(self, client: Client) -> None:
-        all_rows = [row for batch in client.iterate(select(CursoGrRow)) for row in batch]
+        all_rows = [row for batch in client.iterate(select(CURSOGR)) for row in batch]
         assert len(all_rows) > 0
 
     def test_iterate_respects_chunk_size(self, client: Client) -> None:
-        batches = list(client.iterate(select(CursoGrRow), chunk_size=3))
+        batches = list(client.iterate(select(CURSOGR), chunk_size=3))
         assert all(len(b) <= 3 for b in batches)
 
     def test_iterate_applies_filter(self, client: Client) -> None:
         with client.session() as session:
-            sample = session.scalars(select(CursoGrRow)).first()
+            sample = session.scalars(select(CURSOGR)).first()
         if sample:
             results = [
                 row
                 for batch in client.iterate(
-                    select(CursoGrRow).where(CursoGrRow.codcur == sample.codcur)
+                    select(CURSOGR).where(CURSOGR.codcur == sample.codcur)
                 )
                 for row in batch
             ]

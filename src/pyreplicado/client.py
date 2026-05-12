@@ -35,9 +35,9 @@ class Client:
         client = Client()
 
         with client.session() as session:
-            rows = session.scalars(select(CursoGrRow)).all()
+            rows = session.scalars(select(CURSOGR)).all()
 
-        for batch in client.iterate(select(TurmaGrRow), chunk_size=5000):
+        for batch in client.iterate(select(TURMAGR), chunk_size=5000):
             sync_to_app_db(batch)
     """
 
@@ -92,7 +92,7 @@ class Client:
 
         Usage:
             with client.session() as session:
-                rows = session.scalars(select(CursoGrRow)).all()
+                rows = session.scalars(select(CURSOGR)).all()
         """
         sess: Session = self._session_factory()
         try:
@@ -112,7 +112,7 @@ class Client:
 
         Usage:
             for batch in client.iterate(
-                select(TurmaGrRow).where(TurmaGrRow.codcur == "55090"),
+                select(TURMAGR).where(TURMAGR.coddis == "ACH0021"),
                 chunk_size=5000,
             ):
                 sync_to_app_db(batch)
