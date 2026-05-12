@@ -18,10 +18,10 @@ This package is not published to PyPI. Install directly from the repository:
 
 ```bash
 # Core install — works for fake mode and consumers who manage their own ODBC driver
-uv add "git+https://github.com/PLACEHOLDER/pyreplicado.git"
+uv add "git+https://github.com/usp-aurora/pyreplicado.git"
 
 # With the MSSQL extra — required for real mode against the Replicado database
-uv add "pyreplicado[mssql] @ git+https://github.com/PLACEHOLDER/pyreplicado.git"
+uv add "pyreplicado[mssql] @ git+https://github.com/usp-aurora/pyreplicado.git"
 ```
 
 The `[mssql]` extra adds `pyodbc`, which is the ODBC driver needed to connect to Microsoft SQL Server. If you're only running in fake mode (e.g. in CI or local development without credentials), the base install is enough.
