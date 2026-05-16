@@ -1,0 +1,145 @@
+// Tabela: COLEGIADO
+// Tabela com todas as estruturas formadas na USP, que não sejam administrativas como: órgãos colegiados, comissões, conselhos, núcleos, escolas vinculadas a unidades USP (EA, EAD, COFEL), etc.
+Table COLEGIADO {
+  codclg smallint [pk, note: "Código que identifica o colegiado"]
+  sglclg char(12) [pk, note: "Sigla que identifica o tipo de colegiado"]
+  nomclg varchar(180) [note: "Nome do colegiado"]
+}
+
+// Tabela: CURSOGR
+// Cursos de Graduação.
+Table CURSOGR {
+  codcur int [pk, note: "Código do curso de graduação na USP"]
+  codclg smallint [note: "Chave estrangeira para a tabela COLEGIADO"]
+  sglclg char(12) [note: "Chave estrangeira para a tabela COLEGIADO"]
+  nomcur varchar(100) [note: "Nome do curso de graduação"]
+  dtaatvcur smalldatetime [note: "Data de ativação do curso"]
+  dtadtvcur smalldatetime [note: "Data de desativação do curso"]
+}
+
+// Tabela: HABILITACAOGR
+// Habilitações, Opções e Ênfases definidas para os cursos de graduação da USP.
+Table HABILITACAOGR {
+  codcur int [pk, note: "Código do curso de graduação na USP"]
+  codhab smallint [pk, note: "Código da habilitação dos cursos"]
+  nomhab varchar(200) [note: "Nome completo da Habilitação"]
+  dtaatvhab smalldatetime [note: "Data de ativação da habilitação"]
+  dtadtvhab smalldatetime [note: "Data de desativação da habilitação"]
+}
+
+// Tabela: CURRICULOGR
+// Currículos das Habilitações dos Cursos de graduação da USP.
+Table CURRICULOGR {
+  codcrl char(12) [pk, note: "Código do currículo referente ao curso e habilitação"]
+  codcur int [note: "Código do curso de graduação na USP"]
+  codhab smallint [note: "Código da habilitação dos cursos"]
+  dtainicrl smalldatetime [note: "Data de início do currículo"]
+  dtafimcrl smalldatetime [note: "Data de fim do currículo"]
+  duridlcur tinyint [note: "Duração ideal do curso em semestres"]
+  durmaxcurusp tinyint [note: "Duração máxima do curso na USP"]
+  durmincurusp tinyint [note: "Duração mínima do curso na USP"]
+}
+
+// Tabela: DISCIPLINAGR
+// Dados das versões de Disciplinas de graduação da USP.
+Table DISCIPLINAGR {
+  coddis char(7) [pk, note: "Código da disciplina de graduação"]
+  verdis tinyint [pk, note: "Versão da disciplina de graduação"]
+  nomdis varchar(240) [note: "Nome completo da disciplina"]
+  creaul tinyint [note: "Crédito aula"]
+  cretrb tinyint [note: "Crédito trabalho"]
+  dtaatvdis smalldatetime [note: "Data de ativação da disciplina"]
+  dtadtvdis smalldatetime [note: "Data de desativação da disciplina"]
+  objdis text [note: "Objetivo da disciplina"]
+  pgmdis text [note: "Programa da disciplina"]
+}
+
+// Tabela: GRADECURRICULAR
+// Conjunto de disciplinas das Estruturas Curriculares.
+Table GRADECURRICULAR {
+  codcrl char(12) [pk, note: "Código do currículo"]
+  coddis char(7) [pk, note: "Código atribuído às disciplinas da USP"]
+  verdis tinyint [pk, note: "Versão da disciplina"]
+  numsemidl tinyint [pk, note: "Número do semestre ideal"]
+  tipobg char(1) [note: "Tipo de obrigatoriedade da disciplina"]
+}
+
+// Tabela: TURMAGR
+// Detalhamento da turma, diferenciando a distribuição de vagas conforme a característica da disciplina.
+Table TURMAGR {
+  coddis char(7) [pk, note: "Código atribuído às disciplinas"]
+  verdis tinyint [pk, note: "Versão da disciplina"]
+  codtur char(7) [pk, note: "Código de identificação da turma"]
+  datainitur smalldatetime [note: "Data de início da turma"]
+  dtafimtur smalldatetime [note: "Data de fim da turma"]
+  numvagtur smallint [note: "Número de vagas da turma"]
+}
+
+// Tabela: HISTESCOLARGR
+// Histórico escolar do aluno de graduação.
+Table HISTESCOLARGR {
+  codpes int [pk, note: "Código de identificação do aluno"]
+  codpgm tinyint [pk, note: "Código que identifica cada programa do aluno"]
+  coddis char(7) [pk, note: "Código atribuído às disciplinas"]
+  rstfim char(1) [note: "Resultado final da disciplina"]
+}
+
+// Tabela: PERIODOHORARIO
+// Período de horário.
+Table PERIODOHORARIO {
+  codperhor numeric(5) [pk, note: "Código que identifica o período de horário"]
+  horent char(5) [note: "Horário de entrada"]
+  horsai char(5) [note: "Horário de saída"]
+}
+
+// Tabela: MINISTRANTE
+// Docentes que ministram aulas em turmas de disciplinas.
+Table MINISTRANTE {
+  codpes int [pk, note: "Código do docente que ministra aula"]
+  coddis char(7) [pk, note: "Código atribuído às disciplinas"]
+  codtur char(7) [pk, note: "Código de identificação da turma"]
+  codperhor numeric(5) [note: "Código que identifica o período de horário"]
+  dtainiaul smalldatetime [pk, note: "Data início da ocupação"]
+  dtafimaul smalldatetime [note: "Data fim da ocupação"]
+}
+
+// Tabela: REQUISITOGR
+// Requisitos de disciplina definidos para um curso-habilitação.
+Table REQUISITOGR {
+  coddis char(7) [pk, note: "Código atribuído às disciplinas"]
+  verdis tinyint [pk, note: "Versão da disciplina"]
+  codcur int [pk, note: "Código do curso de graduação"]
+  codhab smallint [pk, note: "Código da habilitação dos cursos"]
+  coddisreq char(7) [note: "Código da disciplina requisito"]
+  verdisreq tinyint [note: "Versão da disciplina requisito"]
+  tipreq char(1) [note: "Tipo de requisito"]
+}
+
+// Tabela: VINCULOPESSOAUSP
+// Pessoas vinculadas à USP - docentes, alunos e servidores.
+Table VINCULOPESSOAUSP {
+  codpes int [pk, note: "Código da pessoa vinculada à USP"]
+  nompes varchar(120) [note: "Nome social/oficial da pessoa"]
+  codcurgrd int [note: "Código do curso de graduação"]
+  codhab smallint [note: "Código da habilitação do curso"]
+}
+
+// Relacionamentos (Foreign Keys)
+Ref: CURSOGR.codclg > COLEGIADO.codclg
+Ref: HABILITACAOGR.codcur > CURSOGR.codcur
+Ref: CURRICULOGR.(codcur, codhab) > HABILITACAOGR.(codcur, codhab)
+Ref: GRADECURRICULAR.codcrl > CURRICULOGR.codcrl
+Ref: GRADECURRICULAR.(coddis, verdis) > DISCIPLINAGR.(coddis, verdis)
+Ref: TURMAGR.(coddis, verdis) > DISCIPLINAGR.(coddis, verdis)
+Ref: HISTESCOLARGR.(coddis, verdis, codtur) > TURMAGR.(coddis, verdis, codtur)
+Ref: MINISTRANTE.(coddis, verdis, codtur) > TURMAGR.(coddis, verdis, codtur)
+Ref: MINISTRANTE.codperhor > PERIODOHORARIO.codperhor
+Ref: REQUISITOGR.(coddis, verdis) > DISCIPLINAGR.(coddis, verdis)
+Ref: REQUISITOGR.(coddisreq, verdisreq) > DISCIPLINAGR.(coddis, verdis)
+Ref: REQUISITOGR.(codcur, codhab) > HABILITACAOGR.(codcur, codhab)
+
+// Relacionamentos Adicionais (Forçados da VINCULOPESSOAUSP)
+Ref: VINCULOPESSOAUSP.codcurgrd > CURSOGR.codcur
+Ref: VINCULOPESSOAUSP.(codcurgrd, codhab) > HABILITACAOGR.(codcur, codhab)
+Ref: HISTESCOLARGR.codpes > VINCULOPESSOAUSP.codpes
+Ref: MINISTRANTE.codpes > VINCULOPESSOAUSP.codpes
