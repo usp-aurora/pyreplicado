@@ -359,10 +359,19 @@ cp .env.example .env
 ### Daily development
 
 ```bash
-# Run the full test suite in fake mode
+# Auto-format code and fix auto-fixable lint issues
+make format
+
+# Check formatting and linting without modifying files (used in CI)
+make lint
+
+# Run unit tests only — no live DB needed
 make test
 
-# Lint + typecheck + test
+# Run all tests including integration tests (requires live DB)
+make test-all
+
+# Lint + typecheck + unit tests (full CI check)
 make ci
 ```
 
