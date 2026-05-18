@@ -1,20 +1,16 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Engine, create_engine, event
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from pyreplicado.config import Settings
 from pyreplicado.schema import Base
 
 if TYPE_CHECKING:
     from collections.abc import Generator
-
-    from sqlalchemy.sql import Select
-
-RowT = TypeVar("RowT", bound=DeclarativeBase)
 
 
 class Client:
@@ -125,32 +121,3 @@ class Client:
         """
         # dispose closes all connections and frees underlying resources
         self._engine.dispose()
-
-    def iterate(
-        self,
-        select_statement: Select[tuple[RowT]],
-        *,
-        chunk_size: int = 1000,
-    ) -> Generator[list[RowT], None, None]:
-        """
-        Memory-safe streaming iterator. Fetches rows in batches of `chunk_size`
-        without loading the full result into memory.
-
-        Usage:
-            for batch in client.iterate(
-                select(TURMAGR).where(TURMAGR.coddis == "ACH0021"),
-                chunk_size=5000,
-            ):
-                sync_to_app_db(batch)
-        """
-        select_statement = select_statement.execution_options(yield_per=chunk_size)
-        with self.session() as session:
-            result = session.scalars(select_statement)
-            batch: list[RowT] = []
-            for row in result:
-                batch.append(row)
-                if len(batch) >= chunk_size:
-                    yield batch
-                    batch = []
-            if batch:
-                yield batch
