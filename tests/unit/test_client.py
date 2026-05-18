@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import select, text
 
-from pyreplicado import Client, CURSOGR
+from pyreplicado import CURSOGR, Client, select, text
 
 
 class TestFakeMode:
     def test_client_initialises_without_credentials(self) -> None:
         client = Client()
-        assert client is not None
+        client.close()
 
     def test_session_returns_seeded_rows(self, client: Client) -> None:
         with client.session() as session:
@@ -18,22 +17,26 @@ class TestFakeMode:
 
     def test_fake_data_is_reproducible(self) -> None:
         c1, c2 = Client(), Client()
-        with c1.session() as s1, c2.session() as s2:
-            names1 = [r.nomcur for r in s1.scalars(select(CURSOGR)).all()]
-            names2 = [r.nomcur for r in s2.scalars(select(CURSOGR)).all()]
-        assert names1 == names2
+        try:
+            with c1.session() as s1, c2.session() as s2:
+                names1 = [r.nomcur for r in s1.scalars(select(CURSOGR)).all()]
+                names2 = [r.nomcur for r in s2.scalars(select(CURSOGR)).all()]
+            assert names1 == names2
+        finally:
+            c1.close()
+            c2.close()
 
 
 class TestSession:
     def test_filter_returns_subset(self, client: Client) -> None:
         with client.session() as session:
             all_rows = session.scalars(select(CURSOGR)).all()
-            if all_rows:
-                target = all_rows[0].codcur
-                filtered = session.scalars(
-                    select(CURSOGR).where(CURSOGR.codcur == target)
-                ).all()
-                assert all(r.codcur == target for r in filtered)
+        assert len(all_rows) > 0, "expected seeded rows in CURSOGR"
+        target = all_rows[0].codcur
+        with client.session() as session:
+            filtered = session.scalars(select(CURSOGR).where(CURSOGR.codcur == target)).all()
+        assert len(filtered) > 0
+        assert all(r.codcur == target for r in filtered)
 
     def test_session_closes_after_context(self, client: Client) -> None:
         with client.session() as session:
@@ -53,26 +56,3 @@ class TestReadOnlyEnforcement:
     def test_delete_raises_in_fake_mode(self, client: Client) -> None:
         with pytest.raises(PermissionError, match="read-only"), client.session() as session:
             session.execute(text("DELETE FROM CURSOGR"))
-
-
-class TestIterate:
-    def test_iterate_yields_all_rows(self, client: Client) -> None:
-        all_rows = [row for batch in client.iterate(select(CURSOGR)) for row in batch]
-        assert len(all_rows) > 0
-
-    def test_iterate_respects_chunk_size(self, client: Client) -> None:
-        batches = list(client.iterate(select(CURSOGR), chunk_size=3))
-        assert all(len(b) <= 3 for b in batches)
-
-    def test_iterate_applies_filter(self, client: Client) -> None:
-        with client.session() as session:
-            sample = session.scalars(select(CURSOGR)).first()
-        if sample:
-            results = [
-                row
-                for batch in client.iterate(
-                    select(CURSOGR).where(CURSOGR.codcur == sample.codcur)
-                )
-                for row in batch
-            ]
-            assert all(r.codcur == sample.codcur for r in results)

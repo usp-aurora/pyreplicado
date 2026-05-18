@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import os
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 import pytest
 
@@ -12,9 +16,11 @@ from pyreplicado import Client
 
 
 @pytest.fixture(scope="session")
-def client() -> Client:
+def client() -> Generator[Client, None, None]:
     """
-    A single Client instance shared across the test session.
-    Fake mode creates the DB and seeds it once per session.
+    A single fake-mode Client shared across the unit test session.
+    Disposed on teardown to avoid ResourceWarning on the in-memory SQLite DB.
     """
-    return Client()
+    c = Client()
+    yield c
+    c.close()
