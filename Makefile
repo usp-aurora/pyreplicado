@@ -14,6 +14,7 @@ sync-schema:
 		--generator declarative \
 		--tables "$(TABLES)" \
 		--outfile src/pyreplicado/schema/_generated.py
+	uv run ruff format src/pyreplicado/schema/_generated.py
 	@echo ""
 	@echo "Done. Next steps:"
 	@echo "  1. git diff src/pyreplicado/schema/_generated.py"
