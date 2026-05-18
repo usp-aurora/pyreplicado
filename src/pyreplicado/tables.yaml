@@ -2,17 +2,15 @@
 # To add a new table: append it here, then run `make sync-schema`.
 # To remove a table: delete its line, then run `make sync-schema`.
 tables:
-  - CAMPUS
   - COLEGIADO
   - CURRICULOGR
   - CURSOGR
   - DISCIPLINAGR
-  - ENDUSP
   - GRADECURRICULAR
+  - HABILITACAOGR
   - HISTESCOLARGR
   - MINISTRANTE
   - PERIODOHORARIO
   - REQUISITOGR
   - TURMAGR
-  - UNIDADE
   - VINCULOPESSOAUSP

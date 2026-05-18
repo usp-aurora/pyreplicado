@@ -1,42 +1,39 @@
-from sqlalchemy import and_, or_, select
+from sqlalchemy import *  # noqa: F403
+from sqlalchemy.orm import aliased
 
 from pyreplicado.client import Client
 from pyreplicado.schema import (
-    Base,
-    CAMPUS,
     COLEGIADO,
     CURRICULOGR,
     CURSOGR,
     DISCIPLINAGR,
-    ENDUSP,
     GRADECURRICULAR,
+    HABILITACAOGR,
     HISTESCOLARGR,
     MINISTRANTE,
     PERIODOHORARIO,
     REQUISITOGR,
     TURMAGR,
-    UNIDADE,
     VINCULOPESSOAUSP,
+    Base,
+    all_models,
 )
 
 __all__ = [
-    "Base",
-    "CAMPUS",
-    "Client",
     "COLEGIADO",
     "CURRICULOGR",
     "CURSOGR",
     "DISCIPLINAGR",
-    "ENDUSP",
     "GRADECURRICULAR",
+    "HABILITACAOGR",
     "HISTESCOLARGR",
     "MINISTRANTE",
     "PERIODOHORARIO",
     "REQUISITOGR",
     "TURMAGR",
-    "UNIDADE",
     "VINCULOPESSOAUSP",
-    "and_",
-    "or_",
-    "select",
+    "Base",
+    "Client",
+    "aliased",
+    "all_models",
 ]

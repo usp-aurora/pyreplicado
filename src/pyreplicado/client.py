@@ -59,9 +59,25 @@ class Client:
         )
 
     def _build_fake_engine(self, settings: Settings) -> Engine:
+        from sqlalchemy.dialects.sqlite.base import SQLiteTypeCompiler
+
         from pyreplicado.factories import seed_all
 
+        # MSSQL-specific types have no SQLite equivalent; teach the SQLite
+        # compiler to render them as the closest generic type so create_all works.
+        SQLiteTypeCompiler.visit_SMALLDATETIME = lambda self, type_, **kw: "DATETIME"  # type: ignore[attr-defined]
+        SQLiteTypeCompiler.visit_TIMESTAMP = lambda self, type_, **kw: "BLOB"  # type: ignore[method-assign]
+        SQLiteTypeCompiler.visit_TINYINT = lambda self, type_, **kw: "INTEGER"  # type: ignore[attr-defined]
+
         engine = create_engine("sqlite:///:memory:", echo=settings.sql_echo)
+
+        @event.listens_for(engine, "connect")
+        def _register_collations(dbapi_conn: object, _: object) -> None:
+            import sqlite3
+
+            if isinstance(dbapi_conn, sqlite3.Connection):
+                dbapi_conn.create_collation("Latin1_General_CS_AS", lambda a, b: (a > b) - (a < b))
+
         Base.metadata.create_all(engine)
         seed_all(engine, rows_per_table=settings.fake_rows, seed=settings.fake_seed)
         return engine
@@ -99,6 +115,16 @@ class Client:
             yield sess
         finally:
             sess.close()
+
+    def close(self) -> None:
+        """
+        Dispose the underlying SQLAlchemy Engine and release DB resources.
+
+        Tests and consumers call this to ensure in-memory SQLite engines
+        are torn down and do not produce ResourceWarning on teardown.
+        """
+        # dispose closes all connections and frees underlying resources
+        self._engine.dispose()
 
     def iterate(
         self,

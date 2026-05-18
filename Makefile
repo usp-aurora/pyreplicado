@@ -10,7 +10,7 @@ TABLES := $(shell uv run python -c \
 sync-schema:
 	@echo "Regenerating schema from live database..."
 	@echo "Tables: $(TABLES)"
-	sqlacodegen "$(PYREPLICADO_DATABASE_URL)" \
+	uv run sqlacodegen "$(PYREPLICADO_DATABASE_URL)" \
 		--generator declarative \
 		--tables "$(TABLES)" \
 		--outfile src/pyreplicado/schema/_generated.py
@@ -24,22 +24,22 @@ sync-schema:
 # ── Code quality ──────────────────────────────────────────────────────────────
 
 format:
-	ruff format .
+	uv run ruff format .
 
 lint:
-	ruff format --check .
-	ruff check .
+	uv run ruff format --check .
+	uv run ruff check .
 
 typecheck:
-	mypy src/
+	uv run mypy src/
 
 # ── Tests ─────────────────────────────────────────────────────────────────────
 
 test:
-	pytest -m "not integration"
+	uv run pytest -m "not integration"
 
 test-all:
-	pytest
+	uv run pytest
 
 # ── Setup ─────────────────────────────────────────────────────────────────────
 
