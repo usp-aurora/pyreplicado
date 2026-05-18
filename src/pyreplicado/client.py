@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
+import warnings
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
@@ -37,8 +38,39 @@ class Client:
             sync_to_app_db(batch)
     """
 
-    def __init__(self) -> None:
-        settings = Settings()
+    def __init__(
+        self,
+        *,
+        mode: Literal["real", "fake"] | None = None,
+        database_url: str | None = None,
+        pool_size: int | None = None,
+        max_overflow: int | None = None,
+        fake_rows: int | None = None,
+        fake_seed: int | None = None,
+        sql_echo: bool | None = None,
+    ) -> None:
+        if database_url is not None:
+            warnings.warn(
+                "Passing 'database_url' directly exposes credentials in source code or "
+                "call stacks. Prefer the PYREPLICADO_DATABASE_URL environment variable.",
+                stacklevel=2,
+            )
+
+        overrides = {
+            k: v
+            for k, v in {
+                "mode": mode,
+                "database_url": database_url,
+                "pool_size": pool_size,
+                "max_overflow": max_overflow,
+                "fake_rows": fake_rows,
+                "fake_seed": fake_seed,
+                "sql_echo": sql_echo,
+            }.items()
+            if v is not None
+        }
+        settings = Settings.model_validate(overrides)
+
         if settings.mode == "fake":
             self._engine = self._build_fake_engine(settings)
         else:
