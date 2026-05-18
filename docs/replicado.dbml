@@ -6,27 +6,6 @@ Table COLEGIADO {
   nomclg varchar(180) [note: "Nome do colegiado"]
 }
 
-// Tabela: CURSOGR
-// Cursos de Graduação.
-Table CURSOGR {
-  codcur int [pk, note: "Código do curso de graduação na USP"]
-  codclg smallint [note: "Chave estrangeira para a tabela COLEGIADO"]
-  sglclg char(12) [note: "Chave estrangeira para a tabela COLEGIADO"]
-  nomcur varchar(100) [note: "Nome do curso de graduação"]
-  dtaatvcur smalldatetime [note: "Data de ativação do curso"]
-  dtadtvcur smalldatetime [note: "Data de desativação do curso"]
-}
-
-// Tabela: HABILITACAOGR
-// Habilitações, Opções e Ênfases definidas para os cursos de graduação da USP.
-Table HABILITACAOGR {
-  codcur int [pk, note: "Código do curso de graduação na USP"]
-  codhab smallint [pk, note: "Código da habilitação dos cursos"]
-  nomhab varchar(200) [note: "Nome completo da Habilitação"]
-  dtaatvhab smalldatetime [note: "Data de ativação da habilitação"]
-  dtadtvhab smalldatetime [note: "Data de desativação da habilitação"]
-}
-
 // Tabela: CURRICULOGR
 // Currículos das Habilitações dos Cursos de graduação da USP.
 Table CURRICULOGR {
@@ -38,6 +17,17 @@ Table CURRICULOGR {
   duridlcur tinyint [note: "Duração ideal do curso em semestres"]
   durmaxcurusp tinyint [note: "Duração máxima do curso na USP"]
   durmincurusp tinyint [note: "Duração mínima do curso na USP"]
+}
+
+// Tabela: CURSOGR
+// Cursos de Graduação.
+Table CURSOGR {
+  codcur int [pk, note: "Código do curso de graduação na USP"]
+  codclg smallint [note: "Chave estrangeira para a tabela COLEGIADO"]
+  sglclg char(12) [note: "Chave estrangeira para a tabela COLEGIADO"]
+  nomcur varchar(100) [note: "Nome do curso de graduação"]
+  dtaatvcur smalldatetime [note: "Data de ativação do curso"]
+  dtadtvcur smalldatetime [note: "Data de desativação do curso"]
 }
 
 // Tabela: DISCIPLINAGR
@@ -64,15 +54,14 @@ Table GRADECURRICULAR {
   tipobg char(1) [note: "Tipo de obrigatoriedade da disciplina"]
 }
 
-// Tabela: TURMAGR
-// Detalhamento da turma, diferenciando a distribuição de vagas conforme a característica da disciplina.
-Table TURMAGR {
-  coddis char(7) [pk, note: "Código atribuído às disciplinas"]
-  verdis tinyint [pk, note: "Versão da disciplina"]
-  codtur char(7) [pk, note: "Código de identificação da turma"]
-  datainitur smalldatetime [note: "Data de início da turma"]
-  dtafimtur smalldatetime [note: "Data de fim da turma"]
-  numvagtur smallint [note: "Número de vagas da turma"]
+// Tabela: HABILITACAOGR
+// Habilitações, Opções e Ênfases definidas para os cursos de graduação da USP.
+Table HABILITACAOGR {
+  codcur int [pk, note: "Código do curso de graduação na USP"]
+  codhab smallint [pk, note: "Código da habilitação dos cursos"]
+  nomhab varchar(200) [note: "Nome completo da Habilitação"]
+  dtaatvhab smalldatetime [note: "Data de ativação da habilitação"]
+  dtadtvhab smalldatetime [note: "Data de desativação da habilitação"]
 }
 
 // Tabela: HISTESCOLARGR
@@ -84,14 +73,6 @@ Table HISTESCOLARGR {
   rstfim char(1) [note: "Resultado final da disciplina"]
 }
 
-// Tabela: PERIODOHORARIO
-// Período de horário.
-Table PERIODOHORARIO {
-  codperhor numeric(5) [pk, note: "Código que identifica o período de horário"]
-  horent char(5) [note: "Horário de entrada"]
-  horsai char(5) [note: "Horário de saída"]
-}
-
 // Tabela: MINISTRANTE
 // Docentes que ministram aulas em turmas de disciplinas.
 Table MINISTRANTE {
@@ -101,6 +82,14 @@ Table MINISTRANTE {
   codperhor numeric(5) [note: "Código que identifica o período de horário"]
   dtainiaul smalldatetime [pk, note: "Data início da ocupação"]
   dtafimaul smalldatetime [note: "Data fim da ocupação"]
+}
+
+// Tabela: PERIODOHORARIO
+// Período de horário.
+Table PERIODOHORARIO {
+  codperhor numeric(5) [pk, note: "Código que identifica o período de horário"]
+  horent char(5) [note: "Horário de entrada"]
+  horsai char(5) [note: "Horário de saída"]
 }
 
 // Tabela: REQUISITOGR
@@ -115,6 +104,17 @@ Table REQUISITOGR {
   tipreq char(1) [note: "Tipo de requisito"]
 }
 
+// Tabela: TURMAGR
+// Detalhamento da turma, diferenciando a distribuição de vagas conforme a característica da disciplina.
+Table TURMAGR {
+  coddis char(7) [pk, note: "Código atribuído às disciplinas"]
+  verdis tinyint [pk, note: "Versão da disciplina"]
+  codtur char(7) [pk, note: "Código de identificação da turma"]
+  datainitur smalldatetime [note: "Data de início da turma"]
+  dtafimtur smalldatetime [note: "Data de fim da turma"]
+  numvagtur smallint [note: "Número de vagas da turma"]
+}
+
 // Tabela: VINCULOPESSOAUSP
 // Pessoas vinculadas à USP - docentes, alunos e servidores.
 Table VINCULOPESSOAUSP {
@@ -125,21 +125,19 @@ Table VINCULOPESSOAUSP {
 }
 
 // Relacionamentos (Foreign Keys)
-Ref: CURSOGR.codclg > COLEGIADO.codclg
-Ref: HABILITACAOGR.codcur > CURSOGR.codcur
 Ref: CURRICULOGR.(codcur, codhab) > HABILITACAOGR.(codcur, codhab)
+Ref: CURSOGR.(codclg, sglclg) > COLEGIADO.(codclg, sglclg)
 Ref: GRADECURRICULAR.codcrl > CURRICULOGR.codcrl
 Ref: GRADECURRICULAR.(coddis, verdis) > DISCIPLINAGR.(coddis, verdis)
-Ref: TURMAGR.(coddis, verdis) > DISCIPLINAGR.(coddis, verdis)
+Ref: HABILITACAOGR.codcur > CURSOGR.codcur
+Ref: HISTESCOLARGR.codpes > VINCULOPESSOAUSP.codpes
 Ref: HISTESCOLARGR.(coddis, verdis, codtur) > TURMAGR.(coddis, verdis, codtur)
-Ref: MINISTRANTE.(coddis, verdis, codtur) > TURMAGR.(coddis, verdis, codtur)
 Ref: MINISTRANTE.codperhor > PERIODOHORARIO.codperhor
+Ref: MINISTRANTE.codpes > VINCULOPESSOAUSP.codpes
+Ref: MINISTRANTE.(coddis, verdis, codtur) > TURMAGR.(coddis, verdis, codtur)
 Ref: REQUISITOGR.(coddis, verdis) > DISCIPLINAGR.(coddis, verdis)
 Ref: REQUISITOGR.(coddisreq, verdisreq) > DISCIPLINAGR.(coddis, verdis)
 Ref: REQUISITOGR.(codcur, codhab) > HABILITACAOGR.(codcur, codhab)
-
-// Relacionamentos Adicionais (Forçados da VINCULOPESSOAUSP)
+Ref: TURMAGR.(coddis, verdis) > DISCIPLINAGR.(coddis, verdis)
 Ref: VINCULOPESSOAUSP.codcurgrd > CURSOGR.codcur
 Ref: VINCULOPESSOAUSP.(codcurgrd, codhab) > HABILITACAOGR.(codcur, codhab)
-Ref: HISTESCOLARGR.codpes > VINCULOPESSOAUSP.codpes
-Ref: MINISTRANTE.codpes > VINCULOPESSOAUSP.codpes
