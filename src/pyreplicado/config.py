@@ -11,6 +11,10 @@ class Settings(BaseSettings):
         env_prefix="PYREPLICADO_",
         env_file=".env",
         env_file_encoding="utf-8",
+        # The consumer's .env is shared with its own application settings, so it
+        # will contain keys that are not ours. Ignore them instead of raising:
+        # only PYREPLICADO_-prefixed keys are ours to validate.
+        extra="ignore",
     )
 
     mode: Literal["real", "fake"] = Field(
