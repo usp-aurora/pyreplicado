@@ -14,6 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 mssql = ["pyodbc>=5.0"]
+fake = ["factory-boy>=3.3", "faker>=25.0"]
 dev = [
     "sqlacodegen>=3.0",
     "factory-boy>=3.3",

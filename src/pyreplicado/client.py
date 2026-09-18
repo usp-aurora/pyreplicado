@@ -34,8 +34,10 @@ class Client:
         with client.session() as session:
             rows = session.scalars(select(CURSOGR)).all()
 
-        for batch in client.iterate(select(TURMAGR), chunk_size=5000):
-            sync_to_app_db(batch)
+        # For large result sets, stream with yield_per:
+        with client.session() as session:
+            for row in session.scalars(select(TURMAGR).execution_options(yield_per=5000)):
+                process(row)
     """
 
     def __init__(
