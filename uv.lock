@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -558,6 +558,10 @@ dev = [
     { name = "sqlacodegen" },
     { name = "sqlalchemy", extra = ["mypy"] },
 ]
+fake = [
+    { name = "factory-boy" },
+    { name = "faker" },
+]
 mssql = [
     { name = "pyodbc" },
 ]
@@ -565,7 +569,9 @@ mssql = [
 [package.metadata]
 requires-dist = [
     { name = "factory-boy", marker = "extra == 'dev'", specifier = ">=3.3" },
+    { name = "factory-boy", marker = "extra == 'fake'", specifier = ">=3.3" },
     { name = "faker", marker = "extra == 'dev'", specifier = ">=25.0" },
+    { name = "faker", marker = "extra == 'fake'", specifier = ">=25.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
     { name = "pydantic-settings", specifier = ">=2.0" },
     { name = "pyodbc", marker = "extra == 'dev'", specifier = ">=5.0" },
@@ -577,7 +583,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "sqlalchemy", extras = ["mypy"], marker = "extra == 'dev'", specifier = ">=2.0" },
 ]
-provides-extras = ["mssql", "dev"]
+provides-extras = ["mssql", "fake", "dev"]
 
 [[package]]
 name = "pytest"
