@@ -60,14 +60,14 @@ class TestRealReadOnly:
             pytest.raises(PermissionError, match="read-only"),
             real_client.session() as s,
         ):
-            s.execute(text("UPDATE CAMPUS SET nomcam = 'X'"))
+            s.execute(text("UPDATE COLEGIADO SET nomclg = 'X' WHERE 1 = 0"))
 
     def test_delete_raises(self, real_client: Client) -> None:
         with (
             pytest.raises(PermissionError, match="read-only"),
             real_client.session() as s,
         ):
-            s.execute(text("DELETE FROM CAMPUS"))
+            s.execute(text("DELETE FROM COLEGIADO WHERE 1 = 0"))
 
 
 @pytest.mark.integration

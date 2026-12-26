@@ -2,12 +2,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
+from pyreplicado import Client
 from pyreplicado.config import Settings
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 
 def test_foreign_keys_in_dotenv_are_ignored(
@@ -28,3 +29,13 @@ def test_foreign_keys_in_dotenv_are_ignored(
     settings = Settings()
 
     assert settings.mode == "fake"
+
+
+def test_real_mode_without_a_url_names_the_missing_variable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)  # no .env here
+    monkeypatch.delenv("PYREPLICADO_DATABASE_URL", raising=False)
+
+    with pytest.raises(ValueError, match="PYREPLICADO_DATABASE_URL"):
+        Client(mode="real")

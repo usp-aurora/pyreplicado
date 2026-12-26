@@ -1,5 +1,11 @@
 # pyreplicado — Library Design Document
 
+> **Historical.** This is the design written before the library was built, kept for
+> its reasoning. The code differs: there is no `client.iterate()` (stream with
+> `yield_per`), the `CAMPUS`, `UNIDADE` and `ENDUSP` tables are not mapped, and model
+> classes are named after their tables (`CURSOGR`, not `CursoGrRow`). The `README.md`
+> describes the library as it is.
+
 **Version:** 3.0
 **Status:** Final Draft — Ready for Implementation
 **Stack:** Python 3.12+, SQLAlchemy 2.0, sqlacodegen, factory_boy, Faker, Pytest, Ruff, Mypy
