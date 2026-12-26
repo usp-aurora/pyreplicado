@@ -3,7 +3,12 @@
 TABLES := $(shell uv run python -c \
 	"ts=[l.strip()[2:] for l in open('src/pyreplicado/tables.yaml') if l.strip().startswith('- ')]; print(','.join(ts))")
 
-.PHONY: sync-schema lint format typecheck test test-all install ci
+.PHONY: sync-schema check-connection lint format typecheck test test-all install ci
+
+# ── Connection ────────────────────────────────────────────────────────────────
+
+check-connection:
+	uv run python scripts/check_connection.py
 
 # ── Schema ────────────────────────────────────────────────────────────────────
 
