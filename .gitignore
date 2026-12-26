@@ -5,3 +5,5 @@
 .ruff_cache/
 .venv/
 __pycache__/
+# Test coverage data
+.coverage
