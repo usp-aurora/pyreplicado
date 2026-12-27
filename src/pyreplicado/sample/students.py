@@ -117,7 +117,7 @@ RETURNED = Student(
     ],
 )
 
-VETERAN_NUMBER, VETERAN_NAME = 99000001, "Kiwi Cometa"
+VETERAN_NUMBER, VETERAN_NAME = 99000001, "Kiwi Colcheia"
 TEACHERS = ((99000101, "Dora Docente"), (99000102, "Pedro Professor"))
 SCHEDULES = ((1, "seg", "08:00", "09:40"), (2, "qua", "10:00", "11:40"))
 

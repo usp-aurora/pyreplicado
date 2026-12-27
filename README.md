@@ -129,7 +129,7 @@ A small piece of USP that fits together, the same on every run:
 
 | USP number | Who | What they are good for |
 |---|---|---|
-| `99000001` | Kiwi Cometa | A long history, an exchange, an enrollment without a class. The subjects, terms and grades come from a real student, with their consent |
+| `99000001` | Kiwi Colcheia | A long history, an exchange, an enrollment without a class. The subjects, terms and grades come from a real student, with their consent |
 | `99000002` | Caio Calouro | First semester in progress |
 | `99000003` | Rita Refaz | Failed by grade and by absence, repeated subjects, an enrollment that was removed |
 | `99000004` | Tadeu Transferido | Came from mathematics: two programmes and eight transfer credits |
