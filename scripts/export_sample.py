@@ -1,15 +1,14 @@
-"""Write the fake mode's catalog and veteran from the real Replicado.
+"""Write the fake mode's catalog from the real Replicado.
 
-    PYREPLICADO_DATABASE_URL=... SAMPLE_VETERAN=<USP number> \\
-        uv run python scripts/export_sample.py [--codes FILE]
+    PYREPLICADO_DATABASE_URL=... uv run python scripts/export_sample.py [--codes FILE]
 
-`--codes` is any text file: every subject code in it is exported too (e.g.
-Aurora's BCC curriculum). Without SAMPLE_VETERAN, `veteran.json` is kept.
+It covers the curricula in COURSES, every active subject of the IME and the
+subjects of `real_students/`. `--codes` is any text file: every subject code in it
+is exported too. The current catalog used Aurora's BCC curriculum,
+`worker/data/bcc_2025_v1.json` in aurora_backend: without it, its subjects are dropped.
 
 This repository is public. Only the columns listed below leave the database:
-the catalog tables also hold the USP numbers of who edited each row. The
-veteran must have agreed to publish their subjects, terms and grades; their name
-and number are never written.
+the catalog tables also hold the USP numbers of who edited each row.
 """
 
 from __future__ import annotations
@@ -17,13 +16,12 @@ from __future__ import annotations
 import argparse
 from datetime import datetime
 import json
-import os
 from pathlib import Path
 import re
 from typing import TYPE_CHECKING, Any
 
 from pyreplicado import Client, text
-from pyreplicado.sample.students import NO_CLASS, OUTCOMES
+from pyreplicado.sample.student import real_students
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -67,7 +65,6 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--codes", type=Path, action="append", default=[])
     arguments = parser.parse_args()
-    veteran = os.environ.get("SAMPLE_VETERAN")
     client = Client(mode="real")
 
     with client.session() as session:
@@ -80,29 +77,6 @@ def main() -> None:
         def codes(query: str) -> set[str]:
             return {row[0].strip() for row in session.execute(text(query))}
 
-        history: list[Any] = []
-        if veteran:
-            history = [
-                [plain(value) for value in row]
-                for row in session.execute(
-                    text(
-                        "select coddis, codtur, stamtr, rstfim, codpgm, notfim from HISTESCOLARGR"
-                        " where codpes = :n order by codpgm, codtur, coddis"
-                    ),
-                    {"n": int(veteran)},
-                )
-            ]
-            started = session.execute(
-                text(
-                    "select min(dtainisitatl) from VINCULOPESSOAUSP"
-                    " where codpes = :n and tipvin = 'ALUNOGR'"
-                ),
-                {"n": int(veteran)},
-            ).scalar_one()
-        elif (SAMPLE / "veteran.json").exists():
-            old = json.loads((SAMPLE / "veteran.json").read_text(encoding="utf-8"))
-            history = [[entry[0]] for entry in old["history"]]
-
         course = "(" + " or ".join(f"(codcur = {c} and codhab = 0)" for c in COURSES) + ")"
         curricula = f"codcrl in ({quoted([c for cs in COURSES.values() for c in cs])})"
         prefixes = " or ".join(f"coddis like '{p}%'" for p in IME)
@@ -113,7 +87,7 @@ def main() -> None:
         )
         for file in arguments.codes:
             wanted |= set(re.findall(r'"([A-Z0-9]{3}\d{3}[A-Z0-9])"', file.read_text()))
-        wanted |= {entry[0] for entry in history}
+        wanted |= {entry.subject for student in real_students() for entry in student.history}
         required = codes(
             "select distinct coddisreq from REQUISITOGR"
             f" where {course} and coddis in ({quoted(wanted)})"
@@ -153,21 +127,6 @@ def main() -> None:
         without = sorted(wanted - set(in_force))
         if without:
             print("not in Replicado, or never activated:", ", ".join(without))
-
-    if veteran:
-        names = {value: name for name, value in OUTCOMES.items()}
-        entries = []
-        for subject, code, stamtr, rstfim, program, final in history:
-            outcome = names[stamtr, rstfim or None]
-            term = None if code == NO_CLASS else f"{code[:4]}.{code[4]}"
-            grade = float(final) if outcome == "passed" else None
-            entries.append([subject, term, outcome, grade, program])
-        lines = ",\n".join("  " + json.dumps(entry) for entry in entries)
-        (SAMPLE / "veteran.json").write_text(
-            f'{{"started": "{started.date().isoformat()}", "history": [\n{lines}\n]}}\n',
-            encoding="utf-8",
-        )
-        print(f"veteran: {len(entries)} entries")
 
 
 if __name__ == "__main__":

@@ -125,17 +125,50 @@ Replicado's `CHAR` columns are padded with spaces: strip them (`value.strip()`, 
 A small piece of USP that fits together, the same on every run:
 
 - **Real, public data:** the BCC (`45052-0`) and mathematics (`45031-0`), with their current curricula, requirements and subjects, plus every active subject of the IME.
-- **Five students of the BCC**, with invented names and numbers:
+- **Students of the BCC**, with invented names and numbers. Kiwi's history is real; the others are invented:
 
 | USP number | Who | What they are good for |
 |---|---|---|
-| `99000001` | Kiwi Colcheia | A long history, an exchange, an enrollment without a class. The subjects, terms and grades come from a real student, with their consent |
+| `99000001` | Kiwi Colcheia | A long history, an exchange, an enrollment without a class |
 | `99000002` | Caio Calouro | First semester in progress |
 | `99000003` | Rita Refaz | Failed by grade and by absence, repeated subjects, an enrollment that was removed |
-| `99000004` | Tadeu Transferido | Came from mathematics: two programmes and eight transfer credits |
+| `99000004` | Tadeu Transferido | Came from mathematics: two programs and eight transfer credits |
 | `99000005` | Tânia Trancou e Voltou | Withdrew from a semester, was away for a year, is active again |
+| `99000006` | Lia Ligeira | Up to 32 credits a semester, almost done in the seventh |
+| `99000007` | Davi Devagar | 12 credits a semester, in the eleventh with subjects still to take |
+
+The credits per semester follow the spread found in the BCC (see the top of `src/pyreplicado/sample/students.py`).
 
 The sample stops in the first semester of 2026. To refresh the public data, see the top of `scripts/export_sample.py`.
+
+### Adding a real history
+
+Real histories have cases nobody would invent, such as one that breaks Aurora. Each one is a file in `src/pyreplicado/sample/real_students/`, and every file there is loaded. The fields are those of `Student` in `src/pyreplicado/sample/student.py`:
+
+```json
+{
+  "number": 99000008,
+  "name": "An invented name",
+  "about": "What this history is good for testing",
+  "started": "2023-01-27",
+  "history": [
+    {"subject": "MAC0110", "term": "2023.1", "outcome": "passed", "grade": 9.7},
+    {"subject": "MAC0121", "term": null, "outcome": "requested"}
+  ]
+}
+```
+
+1. **Ask the person first.** This repository is public. They must agree to publish their subjects, terms and grades, and know that a classmate may recognise the sequence even without a name.
+2. Write the file by hand, or copy the history from Replicado (it asks for the USP number and never writes it):
+
+   ```bash
+   uv run python scripts/export_student.py --name "An invented name" --about "What it is good for"
+   ```
+
+3. If a subject is not in the catalog, the script says so. Run `scripts/export_sample.py` as its first lines explain.
+4. Read the file before committing it, add the student to the table above, and run `make ci`.
+
+The format keeps the outcome of each subject, not the whole row: class codes and subject versions are rebuilt. If the case you want depends on them, extend `Entry`. For now, only active students of the BCC fit.
 
 ### Testing your own code
 
@@ -160,7 +193,7 @@ make test-all          # also the integration tests (real database)
 1. Add its name to `src/pyreplicado/tables.yaml`.
 2. `make sync-schema` (needs a working `PYREPLICADO_DATABASE_URL`), then review `git diff src/pyreplicado/schema/_generated.py`. Never edit that file by hand.
 3. Export the class from `src/pyreplicado/schema/__init__.py` and from `src/pyreplicado/__init__.py`.
-4. Add rows for it to the sample: in `COLUMNS` of `scripts/export_sample.py` if the data is public, in `src/pyreplicado/sample/students.py` if it is about people.
+4. Add rows for it to the sample: in `COLUMNS` of `scripts/export_sample.py` if the data is public, in `people_rows` of `src/pyreplicado/sample/students.py` if it is about people.
 5. `make ci`.
 
 To refresh the schema after Replicado changes, run step 2, then `make ci`: the sample stops loading if a column it uses is gone.

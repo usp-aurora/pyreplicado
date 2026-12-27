@@ -158,7 +158,7 @@ with client.session() as session:
 │  config.py            │   │      sample/                     │
 │  PYREPLICADO_*        │   │                                  │
 │  env vars             │   │  catalog.json                    │
-└───────────┬───────────┘   │  veteran.json                    │
+└───────────┬───────────┘   │  real_students/                  │
             │               │  students.py                     │
             │               │                                  │
             │               └──────────────┬───────────────────┘
@@ -529,8 +529,10 @@ library.
 
 - `catalog.json`: public data, exported by `scripts/export_sample.py`. Only the
   columns listed there leave the database.
-- `veteran.json`: the subjects, terms and grades of one student who agreed to it.
+- `real_students/`: the subjects, terms and grades of real students who agreed to it,
+  one file each, under invented names and numbers.
 - `students.py`: invented students, one per situation worth testing.
+- `student.py`: the format both kinds of student share.
 
 Values are kept readable in the files; the loader pads `CHAR` columns and parses
 dates and decimals, so that rows look as they do in the real database.
