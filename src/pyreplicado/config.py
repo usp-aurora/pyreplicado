@@ -33,16 +33,6 @@ class Settings(BaseSettings):
     pool_size: int = Field(default=5, ge=1, le=50)
     max_overflow: int = Field(default=10, ge=0)
 
-    # Fake mode
-    fake_rows: int = Field(
-        default=100,
-        description="Number of rows to generate per table in fake mode.",
-    )
-    fake_seed: int | None = Field(
-        default=None,
-        description="Random seed for reproducible fake data. Set to a fixed value in tests.",
-    )
-
     # Shared
     sql_echo: bool = Field(
         default=False,

@@ -13,7 +13,7 @@ A read-only Python client for USP's **Replicado** database (undergraduate course
 ## Quick start
 
 ```bash
-make install            # uv sync --extra dev (includes pyodbc and the fake-data libraries)
+make install            # uv sync --extra dev (includes pyodbc)
 make test               # unit tests (they run in fake mode: no database is needed)
 ```
 
@@ -80,12 +80,10 @@ Settings come from `PYREPLICADO_*` environment variables or from a `.env` file i
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PYREPLICADO_MODE` | `real` | `real` connects to Replicado; `fake` uses an in-memory SQLite database with generated data |
+| `PYREPLICADO_MODE` | `real` | `real` connects to Replicado; `fake` uses an in-memory SQLite database with [sample data](#sample-data-fake-mode) |
 | `PYREPLICADO_DATABASE_URL` | none | Required in real mode (see above) |
 | `PYREPLICADO_POOL_SIZE` | `5` | Connection pool size (1–50) |
 | `PYREPLICADO_MAX_OVERFLOW` | `10` | Extra connections above the pool size |
-| `PYREPLICADO_FAKE_ROWS` | `100` | Rows per table in fake mode |
-| `PYREPLICADO_FAKE_SEED` | none | Fix it for the same fake data on every run |
 | `PYREPLICADO_SQL_ECHO` | `false` | Print every SQL statement; never in production |
 
 In real mode without a URL, `Client()` raises a `ValueError` that names the variable. In fake mode the URL is ignored.
@@ -122,15 +120,31 @@ Replicado's `CHAR` columns are padded with spaces: strip them (`value.strip()`, 
 
 `COLEGIADO`, `CURRICULOGR`, `CURSOGR`, `DISCIPLINAGR`, `GRADECURRICULAR`, `HABILITACAOGR`, `HISTESCOLARGR`, `MINISTRANTE`, `PERIODOHORARIO`, `REQUISITOGR`, `TURMAGR`, `VINCULOPESSOAUSP`. The list lives in `src/pyreplicado/tables.yaml`; `all_models` holds every class. Column meanings: `docs/replicado.dbml` and USP's "Visão de Replicação Padrão – Graduação" document.
 
+### Sample data (fake mode)
+
+A small piece of USP that fits together, the same on every run:
+
+- **Real, public data:** the BCC (`45052-0`) and mathematics (`45031-0`), with their current curricula, requirements and subjects, plus every active subject of the IME.
+- **Five students of the BCC**, with invented names and numbers:
+
+| USP number | Who | What they are good for |
+|---|---|---|
+| `99000001` | Kiwi Cometa | A long history, an exchange, an enrollment without a class. The subjects, terms and grades come from a real student, with their consent |
+| `99000002` | Caio Calouro | First semester in progress |
+| `99000003` | Rita Refaz | Failed by grade and by absence, repeated subjects, an enrollment that was removed |
+| `99000004` | Tadeu Transferido | Came from mathematics: two programmes and eight transfer credits |
+| `99000005` | Tânia Trancou e Voltou | Withdrew from a semester, was away for a year, is active again |
+
+The sample stops in the first semester of 2026. To refresh the public data, see the top of `scripts/export_sample.py`.
+
 ### Testing your own code
 
-`pyreplicado.factories` builds model instances in memory, without a database. Each table has a factory named after it:
+For a specific case, give the client your own rows. They replace the sample:
 
 ```python
-from pyreplicado.factories import CURSOGRFactory
+from pyreplicado import CURSOGR, Client
 
-course = CURSOGRFactory.build(codcur=45052)
-courses = CURSOGRFactory.build_batch(50)
+client = Client(mode="fake", rows=[CURSOGR(codcur=1, codclg=45, sglclg="CG", ...)])
 ```
 
 ## Developing pyreplicado
@@ -146,7 +160,7 @@ make test-all          # also the integration tests (real database)
 1. Add its name to `src/pyreplicado/tables.yaml`.
 2. `make sync-schema` (needs a working `PYREPLICADO_DATABASE_URL`), then review `git diff src/pyreplicado/schema/_generated.py`. Never edit that file by hand.
 3. Export the class from `src/pyreplicado/schema/__init__.py` and from `src/pyreplicado/__init__.py`.
-4. Add a factory in `src/pyreplicado/factories/factories.py` and export it from `factories/__init__.py`.
+4. Add rows for it to the sample: in `COLUMNS` of `scripts/export_sample.py` if the data is public, in `src/pyreplicado/sample/students.py` if it is about people.
 5. `make ci`.
 
-To refresh the schema after Replicado changes, run step 2, then fix the factories for any new or changed columns.
+To refresh the schema after Replicado changes, run step 2, then `make ci`: the sample stops loading if a column it uses is gone.
