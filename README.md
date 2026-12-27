@@ -88,7 +88,7 @@ Settings come from `PYREPLICADO_*` environment variables or from a `.env` file i
 | `PYREPLICADO_FAKE_SEED` | none | Fix it for the same fake data on every run |
 | `PYREPLICADO_SQL_ECHO` | `false` | Print every SQL statement; never in production |
 
-In real mode without a URL, `Client()` fails at startup. In fake mode the URL is ignored.
+In real mode without a URL, `Client()` raises a `ValueError` that names the variable. In fake mode the URL is ignored.
 
 ## Using it
 

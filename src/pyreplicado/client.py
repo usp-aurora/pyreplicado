@@ -81,10 +81,17 @@ class Client:
         self._session_factory = sessionmaker(bind=self._engine, expire_on_commit=False)
 
     def _build_real_engine(self, settings: Settings) -> Engine:
+        if settings.database_url is None:
+            raise ValueError(
+                "PYREPLICADO_DATABASE_URL is not set. Real mode needs it, in the environment "
+                "or in .env; for generated data use PYREPLICADO_MODE=fake."
+            )
         return create_engine(
-            settings.database_url.get_secret_value(),  # type: ignore[union-attr]
+            settings.database_url.get_secret_value(),
             pool_size=settings.pool_size,
             max_overflow=settings.max_overflow,
+            # Long-lived consumers (web servers, workers) outlive idle connections.
+            pool_pre_ping=True,
             echo=settings.sql_echo,
         )
 
