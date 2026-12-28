@@ -99,7 +99,7 @@ class Client:
     def _build_fake_engine(self, settings: Settings, rows: Iterable[Base] | None) -> Engine:
         from sqlalchemy.dialects.sqlite.base import SQLiteTypeCompiler
 
-        from pyreplicado.sample import load_sample
+        from pyreplicado.sample.rows import load_sample
 
         # MSSQL-specific types have no SQLite equivalent; teach the SQLite
         # compiler to render them as the closest generic type so create_all works.

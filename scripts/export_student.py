@@ -1,7 +1,7 @@
 """Copy a real student's history from Replicado to the sample, without their identity.
 
     PYREPLICADO_DATABASE_URL=... uv run python scripts/export_student.py \\
-        --name "Kiwi Colcheia" --about "A long history, with an exchange"
+        --name "Kiwi Colcheia" --about "Real history, published with consent: an exchange"
 
 This repository is public: run it only for someone who agreed to publish their
 subjects, terms and grades. Tell them that the sequence of subjects may be enough
@@ -20,11 +20,10 @@ import re
 import unicodedata
 
 from pyreplicado import Client, text
-from pyreplicado.sample import sample_rows
-from pyreplicado.sample.student import OUTCOMES, Entry, Student, as_json, real_students
-from pyreplicado.sample.students import BCC, INVENTED, NO_CLASS
+from pyreplicado.sample.rows import BCC, NO_CLASS, sample_rows
+from pyreplicado.sample.student import OUTCOMES, Entry, Student, as_json, read_students
 
-FOLDER = Path(__file__).parent.parent / "src/pyreplicado/sample/real_students"
+FOLDER = Path(__file__).parent.parent / "src/pyreplicado/sample/students"
 GRADED = ("passed", "failed", "failed by absence")
 
 
@@ -35,7 +34,7 @@ def file_name(name: str) -> str:
 
 def number_for(name: str) -> int:
     """The student's current invented number, or the next free one."""
-    students = [*real_students(), *INVENTED]
+    students = read_students()
     same = [student.number for student in students if student.name == name]
     return same[0] if same else max(student.number for student in students) + 1
 
@@ -65,8 +64,6 @@ def main() -> None:
     parser.add_argument("--name", required=True, help="an invented name")
     parser.add_argument("--about", required=True, help="what this history is good for testing")
     arguments = parser.parse_args()
-    if arguments.name in {student.name for student in INVENTED}:
-        parser.error("an invented student already has this name")
     person = {"n": int(os.environ.get("SAMPLE_USP_NUMBER") or input("USP number: "))}
 
     with Client(mode="real").session() as session:

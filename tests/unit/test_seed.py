@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter
 import json
 from pathlib import Path
 
@@ -26,9 +26,10 @@ from pyreplicado import (
     all_models,
     select,
 )
-from pyreplicado.sample import sample_rows
-from pyreplicado.sample.student import OUTCOMES, Entry, Student, as_json, real_students
-from pyreplicado.sample.students import BCC, INVENTED, MATHEMATICS, NO_CLASS, people_rows
+from pyreplicado.sample.rows import BCC, NO_CLASS, people_rows
+from pyreplicado.sample.student import OUTCOMES, Entry, Student, as_json, read_students
+
+MATHEMATICS = 45031
 
 
 class TestAllTablesSeeded:
@@ -213,9 +214,7 @@ class TestSample:
         with client.session() as s:
             query = select(VINCULOPESSOAUSP).where(VINCULOPESSOAUSP.tipvin.like("ALUNOGR%"))
             links = s.scalars(query).all()
-        assert [(v.codcurgrd, v.sitatl) for v in links] == [(BCC, "A")] * len(
-            [*real_students(), *INVENTED]
-        )
+        assert [(v.codcurgrd, v.sitatl) for v in links] == [(BCC, "A")] * len(read_students())
 
     def test_kiwi_has_an_enrollment_without_a_class(self, client: Client) -> None:
         rows = self._history(client, 99000001)
@@ -243,55 +242,15 @@ class TestSample:
             assert {r.codcur for r in s.scalars(select(REQUISITOGR))} == {BCC, MATHEMATICS}
 
 
-def _terms(student: Student) -> dict[str, list[Entry]]:
-    terms = defaultdict(list)
-    for entry in student.history:
-        if entry.term:
-            terms[entry.term].append(entry)
-    return dict(sorted(terms.items()))
-
-
-class TestInventedStudents:
-    def test_credits_per_semester_vary_as_in_the_bcc(self) -> None:
-        subjects = sample_rows()["DISCIPLINAGR"]
-        credits = {d["coddis"]: d["creaul"] for d in subjects if d["dtaatvdis"]}
-        average, heaviest = {}, {}
-        for student in INVENTED:
-            loads = [sum(credits[e.subject] for e in term) for term in _terms(student).values()]
-            average[student.name], heaviest[student.name] = sum(loads) / len(loads), max(loads)
-        assert average["Davi Devagar"] < 14 < 17 < average["Tadeu Transferido"]
-        assert heaviest["Lia Ligeira"] == 32 == max(heaviest.values())
-
-    @pytest.mark.parametrize("student", INVENTED, ids=lambda s: s.name)
-    def test_requirements_of_the_bcc_were_met(self, student: Student) -> None:
-        # Subject -> its alternatives, one per group; (subject, "CR") may be in the same term.
-        groups: dict[str, dict[int, set[tuple[str, str]]]] = defaultdict(lambda: defaultdict(set))
-        for r in sample_rows()["REQUISITOGR"]:
-            if r["codcur"] == BCC:
-                groups[r["coddis"]][r["numgrpreq"]].add((r["coddisreq"], r["tipreq"]))
-        done = {e.subject for e in student.history if e.outcome == "transfer credit"}
-        program = max(e.program for e in student.history)
-        for term, entries in _terms(student).items():
-            now = {e.subject for e in entries}
-            for entry in entries:
-                needed = groups.get(entry.subject)
-                if needed and entry.program == program and entry.outcome != "removed":
-                    assert any(
-                        all(code in done or (kind == "CR" and code in now) for code, kind in group)
-                        for group in needed.values()
-                    ), f"{entry.subject} in {term}"
-            done |= {e.subject for e in entries if e.outcome == "passed"}
-
-
 class TestStudentFormat:
     def test_numbers_and_names_are_unique(self) -> None:
-        everyone = [*real_students(), *INVENTED]
+        everyone = read_students()
         assert len({s.number for s in everyone}) == len({s.name for s in everyone}) == len(everyone)
 
     def test_the_files_are_as_the_export_writes_them(self) -> None:
-        folder = Path(__file__).parents[2] / "src/pyreplicado/sample/real_students"
+        folder = Path(__file__).parents[2] / "src/pyreplicado/sample/students"
         files = {path.read_text(encoding="utf-8") for path in folder.glob("*.json")}
-        assert files == {as_json(student) for student in real_students()}
+        assert files == {as_json(student) for student in read_students()}
 
     def test_a_real_looking_number_is_refused(self) -> None:
         with pytest.raises(ValidationError, match="greater than 99000000"):

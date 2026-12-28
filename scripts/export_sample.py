@@ -3,7 +3,7 @@
     PYREPLICADO_DATABASE_URL=... uv run python scripts/export_sample.py [--codes FILE]
 
 It covers the curricula in COURSES, every active subject of the IME and the
-subjects of `real_students/`. `--codes` is any text file: every subject code in it
+subjects of the students in `students/`. `--codes` is any text file: every subject code in it
 is exported too. The current catalog used Aurora's BCC curriculum,
 `worker/data/bcc_2025_v1.json` in aurora_backend: without it, its subjects are dropped.
 
@@ -21,7 +21,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from pyreplicado import Client, text
-from pyreplicado.sample.student import real_students
+from pyreplicado.sample.student import read_students
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -87,7 +87,7 @@ def main() -> None:
         )
         for file in arguments.codes:
             wanted |= set(re.findall(r'"([A-Z0-9]{3}\d{3}[A-Z0-9])"', file.read_text()))
-        wanted |= {entry.subject for student in real_students() for entry in student.history}
+        wanted |= {entry.subject for student in read_students() for entry in student.history}
         required = codes(
             "select distinct coddisreq from REQUISITOGR"
             f" where {course} and coddis in ({quoted(wanted)})"

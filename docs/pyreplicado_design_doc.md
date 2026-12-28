@@ -158,8 +158,8 @@ with client.session() as session:
 │  config.py            │   │      sample/                     │
 │  PYREPLICADO_*        │   │                                  │
 │  env vars             │   │  catalog.json                    │
-└───────────┬───────────┘   │  real_students/                  │
-            │               │  students.py                     │
+└───────────┬───────────┘   │  students/                       │
+            │               │  student.py, rows.py             │
             │               │                                  │
             │               └──────────────┬───────────────────┘
             │                              │ loaded by the
@@ -438,7 +438,7 @@ class Client:
         Creates an in-memory SQLite database, creates all mapped tables,
         and loads the sample.
         """
-        from pyreplicado.sample import load_sample
+        from pyreplicado.sample.rows import load_sample
 
         engine = create_engine("sqlite:///:memory:", echo=settings.sql_echo)
         Base.metadata.create_all(engine)
@@ -529,10 +529,11 @@ library.
 
 - `catalog.json`: public data, exported by `scripts/export_sample.py`. Only the
   columns listed there leave the database.
-- `real_students/`: the subjects, terms and grades of real students who agreed to it,
-  one file each, under invented names and numbers.
-- `students.py`: invented students, one per situation worth testing.
-- `student.py`: the format both kinds of student share.
+- `students/`: one file per student, with their subjects, terms and grades, under
+  invented names and numbers. Most are invented, one per situation worth testing; a
+  real history needs the person's consent.
+- `student.py`: the format of those files.
+- `rows.py`: turns the catalog and the students into rows, and loads them.
 
 Values are kept readable in the files; the loader pads `CHAR` columns and parses
 dates and decimals, so that rows look as they do in the real database.

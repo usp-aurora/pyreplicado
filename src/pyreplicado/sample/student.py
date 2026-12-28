@@ -1,7 +1,6 @@
-"""The format of a student of the sample, real or invented.
+"""The format of a student of the sample: one JSON file in `students/`.
 
-A real student is one JSON file in `real_students/`, with these same fields. The
-README ("Adding a real history") says how to add one.
+The README ("Adding a student") says how to add one.
 """
 
 from __future__ import annotations
@@ -35,10 +34,8 @@ OUTCOMES: dict[Outcome, tuple[str, str | None]] = {
     "requested": ("I", None),
 }
 
-_STRICT = ConfigDict(extra="forbid")
 
-
-@dataclass(frozen=True, config=_STRICT)
+@dataclass(frozen=True, config=ConfigDict(extra="forbid"))
 class Entry:
     """One line of the history."""
 
@@ -50,7 +47,7 @@ class Entry:
     program: int = 1  # 2 after the student changes course, and so on
 
 
-@dataclass(frozen=True, config=_STRICT)
+@dataclass(frozen=True, config=ConfigDict(extra="forbid"))
 class Student:
     """A student of the BCC."""
 
@@ -65,9 +62,9 @@ class Student:
 _FORMAT = TypeAdapter(Student)
 
 
-def real_students() -> list[Student]:
-    """Everyone in `real_students/`, by number."""
-    folder = resources.files(__package__).joinpath("real_students")
+def read_students() -> list[Student]:
+    """Everyone in `students/`, by number."""
+    folder = resources.files(__package__).joinpath("students")
     files = [file for file in folder.iterdir() if file.name.endswith(".json")]
     students = [_FORMAT.validate_json(file.read_bytes()) for file in files]
     return sorted(students, key=lambda student: student.number)
