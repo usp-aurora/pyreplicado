@@ -124,7 +124,7 @@ Replicado's `CHAR` columns are padded with spaces: strip them (`value.strip()`, 
 
 A small piece of USP that fits together, the same on every run:
 
-- **Real, public data:** the BCC (`45052-0`) and mathematics (`45031-0`), with their current curricula, requirements and subjects, plus every active subject of the IME.
+- **Real, public data:** the BCC (`45052-0`) and mathematics (`45031-0`), with their current curricula, requirements and subjects, plus every active subject of USP. Only the subjects of the IME have a description (`objdis`), to keep the file small.
 - **Students of the BCC**, one file each in `src/pyreplicado/sample/students/`, with invented names and numbers. Kiwi's history is real, published with consent; the others are invented:
 
 | USP number | Who | What they are good for |

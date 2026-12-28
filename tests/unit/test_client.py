@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from pyreplicado import CURSOGR, DISCIPLINAGR, PERIODOHORARIO, Client, select, text
+from pyreplicado import CURSOGR, PERIODOHORARIO, REQUISITOGR, Client, select, text
 
 
 class TestFakeMode:
@@ -33,7 +33,7 @@ class TestFakeMode:
 
         def count(_: int) -> int:
             with client.session() as session:
-                return len(session.scalars(select(DISCIPLINAGR)).all())
+                return len(session.scalars(select(REQUISITOGR)).all())
 
         with ThreadPoolExecutor(8) as pool:
             counts = set(pool.map(count, range(200)))
