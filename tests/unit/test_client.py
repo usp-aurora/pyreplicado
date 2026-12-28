@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
-from pyreplicado import CURSOGR, Client, select, text
+from pyreplicado import CURSOGR, PERIODOHORARIO, REQUISITOGR, Client, select, text
 
 
 class TestFakeMode:
@@ -25,6 +27,27 @@ class TestFakeMode:
         finally:
             c1.close()
             c2.close()
+
+    def test_every_thread_sees_the_same_data(self, client: Client) -> None:
+        """A web server answers each request in some thread of a pool."""
+
+        def count(_: int) -> int:
+            with client.session() as session:
+                return len(session.scalars(select(REQUISITOGR)).all())
+
+        with ThreadPoolExecutor(8) as pool:
+            counts = set(pool.map(count, range(200)))
+        assert len(counts) == 1 and counts != {0}
+
+    def test_rows_replace_the_sample(self) -> None:
+        row = PERIODOHORARIO(codperhor=7, horent="08:00", horsai="09:40")
+        client = Client(mode="fake", rows=[row])
+        try:
+            with client.session() as session:
+                assert [p.codperhor for p in session.scalars(select(PERIODOHORARIO))] == [7]
+                assert session.scalars(select(CURSOGR)).all() == []
+        finally:
+            client.close()
 
 
 class TestSession:

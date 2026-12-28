@@ -1,0 +1,32 @@
+{
+  "number": 99000003,
+  "name": "Rita Refaz",
+  "about": "Failed by grade and by absence, repeated subjects, an enrollment that was removed",
+  "started": "2024-01-26",
+  "history": [
+    {"subject": "MAC0101", "term": "2024.1", "outcome": "passed", "grade": 7.5},
+    {"subject": "MAC0329", "term": "2024.1", "outcome": "passed", "grade": 6.0},
+    {"subject": "MAC0105", "term": "2024.1", "outcome": "passed", "grade": 5.0},
+    {"subject": "MAC0110", "term": "2024.1", "outcome": "failed", "grade": 3.2},
+    {"subject": "MAT2453", "term": "2024.1", "outcome": "failed", "grade": 2.1},
+    {"subject": "MAT0112", "term": "2024.1", "outcome": "failed by absence", "grade": 0.0},
+    {"subject": "MAC0110", "term": "2024.2", "outcome": "passed", "grade": 6.8},
+    {"subject": "MAE0119", "term": "2024.2", "outcome": "passed", "grade": 5.5},
+    {"subject": "MAT2453", "term": "2024.2", "outcome": "failed", "grade": 4.4},
+    {"subject": "MAC0121", "term": "2024.2", "outcome": "removed"},
+    {"subject": "MAT2453", "term": "2025.1", "outcome": "passed", "grade": 5.0},
+    {"subject": "MAT0112", "term": "2025.1", "outcome": "passed", "grade": 6.1},
+    {"subject": "MAC0121", "term": "2025.1", "outcome": "passed", "grade": 7.0},
+    {"subject": "MAC0216", "term": "2025.1", "outcome": "passed", "grade": 6.4},
+    {"subject": "MAC0239", "term": "2025.2", "outcome": "passed", "grade": 5.3},
+    {"subject": "MAC0209", "term": "2025.2", "outcome": "passed", "grade": 7.2},
+    {"subject": "MAC0327", "term": "2025.2", "outcome": "passed", "grade": 6.0},
+    {"subject": "MAT2454", "term": "2025.2", "outcome": "failed", "grade": 3.9},
+    {"subject": "MAC0323", "term": "2025.2", "outcome": "failed by absence", "grade": 1.0},
+    {"subject": "MAC0323", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAT2454", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAT0122", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAC0102", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAC0350", "term": "2026.1", "outcome": "enrolled"}
+  ]
+}

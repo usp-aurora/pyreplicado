@@ -1,0 +1,15 @@
+{
+  "number": 99000002,
+  "name": "Caio Calouro",
+  "about": "First semester in progress",
+  "started": "2026-01-27",
+  "history": [
+    {"subject": "MAC0101", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAC0105", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAC0110", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAC0329", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAT0112", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAT2453", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAC0121", "term": null, "outcome": "requested"}
+  ]
+}

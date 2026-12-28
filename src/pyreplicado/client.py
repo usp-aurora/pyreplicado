@@ -2,16 +2,18 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Literal
+from uuid import uuid4
 import warnings
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import QueuePool
 
 from pyreplicado.config import Settings
 from pyreplicado.schema import Base
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Iterable
 
 
 class Client:
@@ -25,8 +27,10 @@ class Client:
         Connects to the live Replicado database.
 
     Fake mode  (PYREPLICADO_MODE=fake):
-        Creates an in-memory SQLite database seeded with realistic fake data.
-        No credentials or network access required.
+        Creates an in-memory SQLite database with a small, coherent sample of USP
+        (see pyreplicado.sample). No credentials or network access required.
+        `rows` replaces the sample with your own model instances, for tests:
+            Client(mode="fake", rows=[CURSOGR(codcur=1, ...)])
 
     Usage:
         client = Client()
@@ -47,9 +51,8 @@ class Client:
         database_url: str | None = None,
         pool_size: int | None = None,
         max_overflow: int | None = None,
-        fake_rows: int | None = None,
-        fake_seed: int | None = None,
         sql_echo: bool | None = None,
+        rows: Iterable[Base] | None = None,
     ) -> None:
         if database_url is not None:
             warnings.warn(
@@ -65,8 +68,6 @@ class Client:
                 "database_url": database_url,
                 "pool_size": pool_size,
                 "max_overflow": max_overflow,
-                "fake_rows": fake_rows,
-                "fake_seed": fake_seed,
                 "sql_echo": sql_echo,
             }.items()
             if v is not None
@@ -74,7 +75,7 @@ class Client:
         settings = Settings.model_validate(overrides)
 
         if settings.mode == "fake":
-            self._engine = self._build_fake_engine(settings)
+            self._engine = self._build_fake_engine(settings, rows)
         else:
             self._engine = self._build_real_engine(settings)
         self._enforce_read_only()
@@ -84,7 +85,7 @@ class Client:
         if settings.database_url is None:
             raise ValueError(
                 "PYREPLICADO_DATABASE_URL is not set. Real mode needs it, in the environment "
-                "or in .env; for generated data use PYREPLICADO_MODE=fake."
+                "or in .env; for sample data use PYREPLICADO_MODE=fake."
             )
         return create_engine(
             settings.database_url.get_secret_value(),
@@ -95,10 +96,10 @@ class Client:
             echo=settings.sql_echo,
         )
 
-    def _build_fake_engine(self, settings: Settings) -> Engine:
+    def _build_fake_engine(self, settings: Settings, rows: Iterable[Base] | None) -> Engine:
         from sqlalchemy.dialects.sqlite.base import SQLiteTypeCompiler
 
-        from pyreplicado.factories import seed_all
+        from pyreplicado.sample.rows import load_sample
 
         # MSSQL-specific types have no SQLite equivalent; teach the SQLite
         # compiler to render them as the closest generic type so create_all works.
@@ -106,7 +107,16 @@ class Client:
         SQLiteTypeCompiler.visit_TIMESTAMP = lambda self, type_, **kw: "BLOB"  # type: ignore[method-assign]
         SQLiteTypeCompiler.visit_TINYINT = lambda self, type_, **kw: "INTEGER"  # type: ignore[attr-defined]
 
-        engine = create_engine("sqlite:///:memory:", echo=settings.sql_echo)
+        # A named in-memory database, shared by the connections of this engine only.
+        # A plain "sqlite://" gives each thread its own, empty, database, and one
+        # connection for all the threads mixes up their results. The database lives
+        # while the pool keeps a connection open, that is, until close().
+        engine = create_engine(
+            f"sqlite:///file:pyreplicado-{uuid4().hex}?mode=memory&cache=shared&uri=true",
+            echo=settings.sql_echo,
+            poolclass=QueuePool,
+            connect_args={"check_same_thread": False},
+        )
 
         @event.listens_for(engine, "connect")
         def _register_collations(dbapi_conn: object, _: object) -> None:
@@ -116,7 +126,12 @@ class Client:
                 dbapi_conn.create_collation("Latin1_General_CS_AS", lambda a, b: (a > b) - (a < b))
 
         Base.metadata.create_all(engine)
-        seed_all(engine, rows_per_table=settings.fake_rows, seed=settings.fake_seed)
+        if rows is None:
+            load_sample(engine)
+        else:
+            with Session(engine, expire_on_commit=False) as session:
+                session.add_all(rows)
+                session.commit()
         return engine
 
     def _enforce_read_only(self) -> None:

@@ -8,7 +8,7 @@
 
 **Version:** 3.0
 **Status:** Final Draft — Ready for Implementation
-**Stack:** Python 3.12+, SQLAlchemy 2.0, sqlacodegen, factory_boy, Faker, Pytest, Ruff, Mypy
+**Stack:** Python 3.12+, SQLAlchemy 2.0, sqlacodegen, Pytest, Ruff, Mypy
 
 ---
 
@@ -30,14 +30,9 @@
 		- [What the generated file looks like](#what-the-generated-file-looks-like)
 		- [Re-exporting from `schema/__init__.py`](#re-exporting-from-schema__init__py)
 	- [6. The Client — Dual Backend Model](#6-the-client--dual-backend-model)
-	- [7. Fake Mode \& Factories](#7-fake-mode--factories)
-		- [Design principle](#design-principle)
-		- [factory\_boy + Faker](#factory_boy--faker)
-		- [The `seed_all` function](#the-seed_all-function)
-		- [Re-exporting from `factories/__init__.py`](#re-exporting-from-factories__init__py)
+	- [7. Fake Mode \& Sample](#7-fake-mode--sample)
 	- [8. Public API — What Consumers Import](#8-public-api--what-consumers-import)
 		- [Usage examples](#usage-examples)
-		- [Consumer test usage — `pyreplicado.factories`](#consumer-test-usage--pyreplicadofactories)
 		- [Environment matrix](#environment-matrix)
 	- [9. Testing Strategy with Pytest](#9-testing-strategy-with-pytest)
 		- [Philosophy](#philosophy)
@@ -160,15 +155,15 @@ with client.session() as session:
 │  ├─ session()         │   └──────────────────────────────────┘
 │  └─ iterate()         │
 │                       │   ┌──────────────────────────────────┐
-│  config.py            │   │      factories/factories.py     │
+│  config.py            │   │      sample/                     │
 │  PYREPLICADO_*        │   │                                  │
-│  env vars             │   │  CursoGrFactory                  │
-└───────────┬───────────┘   │  TurmaGrFactory                  │
-            │               │  UnidadeFactory                  │
-            │               │  ... (one per table)             │
+│  env vars             │   │  catalog.json                    │
+└───────────┬───────────┘   │  students/                       │
+            │               │  student.py, rows.py             │
+            │               │                                  │
             │               └──────────────┬───────────────────┘
-            │                              │ used internally by
-            │                              │ fake engine seeder
+            │                              │ loaded by the
+            │                              │ fake engine
 ┌───────────▼──────────────────────────────▼───────────────────┐
 │                       SQLAlchemy 2.0                         │
 │      Engine (PostgreSQL or SQLite), Session, select()        │
@@ -179,7 +174,7 @@ with client.session() as session:
 ┌───▼────────┐  ┌────▼──────────────────┐
 │ Replicado  │  │ SQLite in-memory      │
 │ Database   │  │ (fake mode)           │
-│ (real mode)│  │ seeded by factories   │
+│ (real mode)│  │ holds the sample      │
 └────────────┘  └───────────────────────┘
 ```
 
@@ -192,7 +187,7 @@ with client.session() as session:
 | Return types | SQLAlchemy mapped dataclasses directly — no Pydantic layer |
 | Import surface | Everything re-exported from `pyreplicado` — no SQLAlchemy imports in consumer code |
 | Read-only enforcement | SQLAlchemy engine event listener blocks all DML in both modes |
-| Fake mode | In-memory SQLite + factory_boy seeding, driven by `PYREPLICADO_MODE=fake` |
+| Fake mode | In-memory SQLite with a coherent sample, driven by `PYREPLICADO_MODE=fake` |
 | Identical interface | `Client()` behaves identically in real and fake modes |
 | Configuration | `pydantic-settings` reads `PYREPLICADO_*` env vars |
 | Streaming | `client.iterate(stmt)` for memory-safe chunked iteration |
@@ -214,9 +209,7 @@ pyreplicado/
 │       ├── schema/
 │       │   ├── __init__.py     # Re-exports all Row classes from _generated.py
 │       │   └── _generated.py  # NEVER EDIT — run `make sync-schema` to update
-│       └── factories/
-│           ├── __init__.py     # Re-exports all factory classes
-│           └── factories.py  # factory_boy factories for all 14 tables
+│       └── sample/             # The fake mode's data (Section 7)
 └── tests/
     ├── conftest.py             # Client fixture (fake mode), sample data helpers
     ├── unit/
@@ -226,9 +219,7 @@ pyreplicado/
 ```
 
 The underscore prefix on `_generated.py` signals that it is owned by a tool
-and must never be edited by hand. `factories.py` carries no underscore because
-it is manually maintained — it is a first-class part of the library that must
-be updated whenever `_generated.py` changes (see Section 13 on schema drift).
+and must never be edited by hand.
 
 ---
 
@@ -445,13 +436,13 @@ class Client:
     def _build_fake_engine(self, settings: Settings) -> Engine:
         """
         Creates an in-memory SQLite database, creates all mapped tables,
-        and seeds each table with factory-generated fake data.
+        and loads the sample.
         """
-        from pyreplicado.factories import seed_all
+        from pyreplicado.sample.rows import load_sample
 
         engine = create_engine("sqlite:///:memory:", echo=settings.sql_echo)
         Base.metadata.create_all(engine)
-        seed_all(engine, rows_per_table=settings.fake_rows, seed=settings.fake_seed)
+        load_sample(engine)
         return engine
 
     # ── Read-only enforcement ─────────────────────────────────────────────────
@@ -528,191 +519,28 @@ class Client:
 
 ---
 
-## 7. Fake Mode & Factories
+## 7. Fake Mode & Sample
 
-### Design principle
+Fake mode loads one small, coherent piece of USP (`src/pyreplicado/sample/`), so
+that consumers can run a whole application on it. Until 2026-12 it generated random
+rows with `factory_boy`; each table was plausible alone, but courses had no subjects
+and students no history, so consumers wrote their own fake data and skipped this
+library.
 
-Fake mode is an internal implementation detail. Consumers never import
-factories directly. The factory layer exists solely to power `Client` when
-`PYREPLICADO_MODE=fake`. Consumers do not need to know it exists.
+- `catalog.json`: public data, exported by `scripts/export_sample.py`. Only the
+  columns listed there leave the database.
+- `students/`: one file per student, with their subjects, terms and grades, under
+  invented names and numbers. Most are invented, one per situation worth testing; a
+  real history needs the person's consent.
+- `student.py`: the format of those files.
+- `rows.py`: turns the catalog and the students into rows, and loads them.
 
-### factory_boy + Faker
+Values are kept readable in the files; the loader pads `CHAR` columns and parses
+dates and decimals, so that rows look as they do in the real database.
 
-Factories are built with `factory_boy` using `SQLAlchemyModelFactory` as the
-base. Faker is used with the `pt_BR` locale to produce realistic Brazilian
-university data.
-
-```python
-# src/pyreplicado/factories/factories.py
-#
-# Update this file whenever _generated.py changes (see Section 13).
-
-from __future__ import annotations
-
-import random
-
-import factory
-from faker import Faker
-from sqlalchemy.orm import Session
-
-from pyreplicado.schema import (
-    CampusRow,
-    CursoGrRow,
-    TurmaGrRow,
-    UnidadeRow,
-    VinculoPessoaUspRow,
-    # ... all 14 Row classes
-)
-
-fake = Faker("pt_BR")
-
-
-# ── Base ──────────────────────────────────────────────────────────────────────
-
-class BaseFactory(factory.alchemy.SQLAlchemyModelFactory):
-    class Meta:
-        abstract = True
-        sqlalchemy_session_persistence = "commit"
-
-
-# ── Factories ─────────────────────────────────────────────────────────────────
-
-class CampusFactory(BaseFactory):
-    class Meta:
-        model = CampusRow
-
-    codcam = factory.Sequence(lambda n: n + 1)
-    nomcam = factory.LazyFunction(lambda: fake.city().upper())
-    sglcam = factory.LazyFunction(lambda: fake.lexify("???").upper())
-
-
-class UnidadeFactory(BaseFactory):
-    class Meta:
-        model = UnidadeRow
-
-    codund = factory.Sequence(lambda n: n + 1)
-    nomund = factory.LazyFunction(
-        lambda: f"FACULDADE DE {fake.word().upper()}"
-    )
-    sglund = factory.LazyFunction(lambda: fake.lexify("????").upper())
-    codcam = factory.SelfAttribute("..campus.codcam")
-    campus = factory.SubFactory(CampusFactory)
-
-
-class CursoGrFactory(BaseFactory):
-    class Meta:
-        model = CursoGrRow
-
-    codcur = factory.Sequence(lambda n: str(55000 + n))
-    codhab = factory.LazyFunction(lambda: fake.lexify("????").upper())
-    nomcur = factory.LazyFunction(
-        lambda: f"BACHARELADO EM {fake.job().upper()}"
-    )
-    codund = factory.SelfAttribute("..unidade.codund")
-    unidade = factory.SubFactory(UnidadeFactory)
-
-
-class TurmaGrFactory(BaseFactory):
-    class Meta:
-        model = TurmaGrRow
-
-    codtur = factory.Sequence(lambda n: n + 1)
-    codcur = factory.LazyFunction(lambda: str(random.randint(55000, 55999)))
-    codhab = factory.LazyFunction(lambda: fake.lexify("????").upper())
-    codofg = factory.LazyFunction(lambda: fake.numerify("######"))
-    # ... remaining columns populated with appropriate fake data
-
-
-class VinculoPessoaUspFactory(BaseFactory):
-    class Meta:
-        model = VinculoPessoaUspRow
-
-    codpes = factory.Sequence(lambda n: 1000000 + n)
-    nompes = factory.LazyFunction(lambda: fake.name().upper())
-    tipvinpesnam = factory.LazyFunction(
-        lambda: random.choice(["ALUNO", "SERVIDOR", "DOCENTE"])
-    )
-    codund = factory.LazyFunction(lambda: random.randint(1, 99))
-
-
-# ... remaining 9 factories follow the same pattern
-```
-
-### The `seed_all` function
-
-`seed_all` is called once by `_build_fake_engine` to populate the in-memory
-database. It creates rows for every table in dependency order so that foreign
-key relationships are satisfied.
-
-```python
-# src/pyreplicado/factories/factories.py (continued)
-
-def seed_all(engine: object, *, rows_per_table: int = 100, seed: int | None = None) -> None:
-    """
-    Seeds all tables with factory-generated fake data.
-    Called internally by Client when PYREPLICADO_MODE=fake.
-    Not part of the public API.
-    """
-    if seed is not None:
-        random.seed(seed)
-        Faker.seed(seed)
-
-    with Session(engine) as session:  # type: ignore[arg-type]
-        # Seed in dependency order — parents before children
-        campuses = CampusFactory.create_batch(max(1, rows_per_table // 10), _session=session)
-        unidades = UnidadeFactory.create_batch(max(1, rows_per_table // 5), _session=session)
-        CursoGrFactory.create_batch(rows_per_table, _session=session)
-        TurmaGrFactory.create_batch(rows_per_table, _session=session)
-        VinculoPessoaUspFactory.create_batch(rows_per_table, _session=session)
-        # ... remaining tables
-```
-
-### Re-exporting from `factories/__init__.py`
-
-`pyreplicado.factories` is a secondary public surface intended for consumer
-test code. All factory classes are exported alongside `seed_all`.
-
-```python
-# src/pyreplicado/factories/__init__.py
-
-from pyreplicado.factories.factories import (
-    CampusFactory,
-    ColegiadoFactory,
-    CurriculoGrFactory,
-    CursoGrFactory,
-    DisciplinaGrFactory,
-    EndUspFactory,
-    GradeCurricularFactory,
-    HistEscolarGrFactory,
-    MinistranteFactory,
-    PeriodoHorarioFactory,
-    RequisitoGrFactory,
-    TurmaGrFactory,
-    UnidadeFactory,
-    VinculoPessoaUspFactory,
-    seed_all,
-)
-
-__all__ = [
-    # Internal seeding entrypoint — used by Client in fake mode
-    "seed_all",
-    # Factory classes — available to consumer test code
-    "CampusFactory",
-    "ColegiadoFactory",
-    "CurriculoGrFactory",
-    "CursoGrFactory",
-    "DisciplinaGrFactory",
-    "EndUspFactory",
-    "GradeCurricularFactory",
-    "HistEscolarGrFactory",
-    "MinistranteFactory",
-    "PeriodoHorarioFactory",
-    "RequisitoGrFactory",
-    "TurmaGrFactory",
-    "UnidadeFactory",
-    "VinculoPessoaUspFactory",
-]
-```
+`Client(mode="fake", rows=[...])` loads the given model instances instead of the
+sample, for tests of a specific case. The in-memory database has a name and a shared
+cache, so that every thread sees the same data on a connection of its own.
 
 ---
 
@@ -722,11 +550,8 @@ The library has two import surfaces:
 
 - **`pyreplicado`** — production use. Client, schema Row classes, and SQLAlchemy
   query primitives.
-- **`pyreplicado.factories`** — test use only. Factory classes for building
-  in-memory Row instances without a database connection.
 
-Consumers never import from `sqlalchemy`, `pyreplicado.schema`, or
-`pyreplicado.factories.factories` directly.
+Consumers never import from `sqlalchemy` or `pyreplicado.schema` directly.
 
 ```python
 # src/pyreplicado/__init__.py
@@ -835,45 +660,6 @@ for batch in client.iterate(
     sync_to_app_db(batch)
 ```
 
-### Consumer test usage — `pyreplicado.factories`
-
-Consumers can import factory classes directly in their test code to build
-in-memory Row instances without any database or `Client` involved.
-
-The key distinction is `build` vs `create`:
-
-| Method | What it does | When to use |
-|---|---|---|
-| `Factory.build()` | Constructs a Row instance in memory, no DB | Consumer unit tests |
-| `Factory.build_batch(n)` | Constructs a list of n instances, no DB | Consumer unit tests |
-| `Factory.create()` | Persists to DB via session | Internal — used by `seed_all` |
-
-```python
-# In a consumer project's test file
-
-from pyreplicado.factories import CursoGrFactory, TurmaGrFactory, VinculoPessoaUspFactory
-
-# ── Build a single in-memory instance ────────────────────────────────────────
-curso = CursoGrFactory.build()
-assert curso.nomcur.startswith("BACHARELADO")
-
-# ── Build a batch ─────────────────────────────────────────────────────────────
-turmas = TurmaGrFactory.build_batch(50)
-assert len(turmas) == 50
-assert all(isinstance(t.codtur, int) for t in turmas)
-
-# ── Override specific fields ──────────────────────────────────────────────────
-curso = CursoGrFactory.build(codcur="55090", codund=8)
-assert curso.codcur == "55090"
-
-# ── Use in a test for consumer sync logic ────────────────────────────────────
-def test_my_sync_worker():
-    vinculos = VinculoPessoaUspFactory.build_batch(100)
-    result = my_sync_function(vinculos)
-    assert result.synced_count == 100
-    assert result.errors == []
-```
-
 ### Environment matrix
 
 | `PYREPLICADO_DATABASE_URL` | `PYREPLICADO_MODE` | Result |
@@ -909,8 +695,6 @@ import pytest
 
 # Force fake mode for all tests before any import of pyreplicado
 os.environ.setdefault("PYREPLICADO_MODE", "fake")
-os.environ.setdefault("PYREPLICADO_FAKE_ROWS", "50")
-os.environ.setdefault("PYREPLICADO_FAKE_SEED", "42")
 
 from pyreplicado import Client  # noqa: E402
 
@@ -949,7 +733,7 @@ class TestFakeMode:
         assert len(rows) > 0
 
     def test_fake_data_is_reproducible(self) -> None:
-        """Same FAKE_SEED produces identical data across Client instances."""
+        """The sample is identical across Client instances."""
         c1, c2 = Client(), Client()
         with c1.session() as s1, c2.session() as s2:
             names1 = [r.nomcur for r in s1.scalars(select(CursoGrRow)).all()]
@@ -1078,10 +862,6 @@ plugins = ["sqlalchemy.ext.mypy.plugin"]
 [[tool.mypy.overrides]]
 module = "tests.*"
 disallow_untyped_defs = false
-
-[[tool.mypy.overrides]]
-module = "factory.*"
-ignore_missing_imports = true
 ```
 
 The `sqlalchemy.ext.mypy.plugin` is required. Without it, mypy treats
@@ -1132,15 +912,6 @@ class Settings(BaseSettings):
     max_overflow: int = Field(default=10, ge=0)
 
     # Fake mode
-    fake_rows: int = Field(
-        default=100,
-        description="Number of rows to generate per table in fake mode.",
-    )
-    fake_seed: int | None = Field(
-        default=None,
-        description="Random seed for reproducible fake data. "
-        "Set to a fixed value in tests.",
-    )
 
     # Shared
     sql_echo: bool = Field(
@@ -1167,8 +938,6 @@ class Settings(BaseSettings):
 | `PYREPLICADO_DATABASE_URL` | ✅ in real mode | — | SQLAlchemy connection string |
 | `PYREPLICADO_POOL_SIZE` | ❌ | `5` | Connection pool size |
 | `PYREPLICADO_MAX_OVERFLOW` | ❌ | `10` | Extra connections above pool size |
-| `PYREPLICADO_FAKE_ROWS` | ❌ | `100` | Rows per table in fake mode |
-| `PYREPLICADO_FAKE_SEED` | ❌ | `None` | Fixed seed for reproducible fake data |
 | `PYREPLICADO_SQL_ECHO` | ❌ | `false` | Print all SQL to stdout |
 | `PYREPLICADO_TABLES` | ❌ | 14 tables (see above) | Used by `make sync-schema` only |
 
@@ -1182,13 +951,9 @@ PYREPLICADO_POOL_SIZE=10
 
 # .env.development  (no credentials needed)
 PYREPLICADO_MODE=fake
-PYREPLICADO_FAKE_ROWS=200
-PYREPLICADO_FAKE_SEED=42
 
 # .env.test  (used by pytest via conftest.py)
 PYREPLICADO_MODE=fake
-PYREPLICADO_FAKE_ROWS=50
-PYREPLICADO_FAKE_SEED=42
 ```
 
 ---
@@ -1205,13 +970,9 @@ overwrites `_generated.py`. `git diff` shows exactly what changed.
 1. `git diff src/pyreplicado/schema/_generated.py` — review all column changes.
 2. Update `src/pyreplicado/schema/__init__.py` if tables were added or removed.
 3. Update `src/pyreplicado/__init__.py` for the same reason.
-4. **Update `src/pyreplicado/factories/factories.py`** — this is the critical
-   step. New columns need to be added to the relevant factories. Removed
-   columns must be removed. Type changes must be reflected in fake data
-   generation logic. If this file is not updated, `seed_all` will fail when
-   fake mode tries to insert rows with missing or invalid columns.
+4. Update the sample if a column it uses was removed or a table was added
+   (Section 7): otherwise fake mode fails to load, and the test suite says so.
 5. Run `make ci`. Mypy will surface any consumer-facing type regressions.
-   Factory errors will surface in the test suite.
 6. Bump the library version in `pyproject.toml` for any breaking changes.
 7. Document changes in `CHANGELOG.md`.
 
@@ -1246,8 +1007,6 @@ dependencies = [
 mssql = ["pyodbc>=5.0"]
 dev = [
     "sqlacodegen>=3.0",
-    "factory-boy>=3.3",
-    "faker>=25.0",
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "ruff>=0.4",
@@ -1294,10 +1053,6 @@ plugins = ["sqlalchemy.ext.mypy.plugin"]
 [[tool.mypy.overrides]]
 module = "tests.*"
 disallow_untyped_defs = false
-
-[[tool.mypy.overrides]]
-module = "factory.*"
-ignore_missing_imports = true
 ```
 
 ---
@@ -1320,7 +1075,6 @@ sync-schema:
 	@echo "Done. Next steps:"
 	@echo "  1. git diff src/pyreplicado/schema/_generated.py"
 	@echo "  2. Update schema/__init__.py if tables changed"
-	@echo "  3. Update factories/factories.py to match new columns"
 	@echo "  4. make ci"
 
 # ── Code quality ──────────────────────────────────────────────────────────────
@@ -1366,7 +1120,7 @@ make test
 # After upstream Replicado schema changes
 make sync-schema                                          # requires DB access
 git diff src/pyreplicado/schema/_generated.py            # review changes
-# manually update schema/__init__.py and factories/factories.py
+# manually update schema/__init__.py and the sample
 make ci                                                   # verify everything passes
 
 # Before merging

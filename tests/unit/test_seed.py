@@ -1,7 +1,12 @@
-"""Tests that seed_all populates every table and maintains FK consistency."""
+"""The sample fills every table, its references hold, and nobody real is in it."""
 
 from __future__ import annotations
 
+from collections import Counter
+import json
+from pathlib import Path
+
+from pydantic import ValidationError
 import pytest
 
 from pyreplicado import (
@@ -21,6 +26,10 @@ from pyreplicado import (
     all_models,
     select,
 )
+from pyreplicado.sample.rows import BCC, NO_CLASS, people_rows
+from pyreplicado.sample.student import OUTCOMES, Entry, Student, as_json, read_students
+
+MATHEMATICS = 45031
 
 
 class TestAllTablesSeeded:
@@ -88,6 +97,8 @@ class TestFKConsistency:
         with client.session() as s:
             turma_keys = {(r.coddis, r.verdis, r.codtur) for r in s.scalars(select(TURMAGR)).all()}
             for h in s.scalars(select(HISTESCOLARGR)).all():
+                if h.codtur.strip() == NO_CLASS:
+                    continue
                 assert (
                     h.coddis,
                     h.verdis,
@@ -179,3 +190,80 @@ class TestFKConsistency:
                         f"VINCULOPESSOAUSP.codpes={v.codpes} has unknown"
                         f" hab ({v.codcurgrd},{v.codhab})"
                     )
+
+
+class TestSample:
+    def _history(self, client: Client, codpes: int) -> list[HISTESCOLARGR]:
+        with client.session() as s:
+            return list(s.scalars(select(HISTESCOLARGR).where(HISTESCOLARGR.codpes == codpes)))
+
+    def _outcomes(self, client: Client, codpes: int) -> Counter[tuple[str, str | None]]:
+        rows = self._history(client, codpes)
+        return Counter((r.stamtr, r.rstfim and r.rstfim.strip()) for r in rows)
+
+    def test_people_are_invented(self, client: Client) -> None:
+        with client.session() as s:
+            assert all(99000000 < v.codpes < 99001000 for v in s.scalars(select(VINCULOPESSOAUSP)))
+
+    def test_the_catalog_never_says_who_edited_a_row(self) -> None:
+        path = Path(__file__).parents[2] / "src/pyreplicado/sample/catalog.json"
+        for content in json.loads(path.read_text(encoding="utf-8")).values():
+            assert not [column for column in content["columns"] if column.startswith("codpes")]
+
+    def test_every_student_is_active_in_the_bcc(self, client: Client) -> None:
+        with client.session() as s:
+            query = select(VINCULOPESSOAUSP).where(VINCULOPESSOAUSP.tipvin.like("ALUNOGR%"))
+            links = s.scalars(query).all()
+        assert [(v.codcurgrd, v.sitatl) for v in links] == [(BCC, "A")] * len(read_students())
+
+    def test_kiwi_has_an_enrollment_without_a_class(self, client: Client) -> None:
+        rows = self._history(client, 99000001)
+        assert any(r.stamtr == "M" and not r.rstfim and r.codtur.strip() == "0" for r in rows)
+
+    def test_the_repeater_fails_and_passes_the_same_subject(self, client: Client) -> None:
+        rows = [r for r in self._history(client, 99000003) if r.coddis == "MAT2453"]
+        assert [(r.rstfim or "").strip() for r in rows] == ["RN", "RN", "A"]
+        assert self._outcomes(client, 99000003)["M", "RA"] > 0
+
+    def test_the_transferred_student_has_two_programmes(self, client: Client) -> None:
+        rows = self._history(client, 99000004)
+        assert {r.codpgm for r in rows} == {1, 2}
+        credited = [r for r in rows if (r.rstfim or "").strip() == "D"]
+        assert len(credited) == 8 and {r.codpgm for r in credited} == {2}
+
+    def test_the_returned_student_was_away_for_a_year(self, client: Client) -> None:
+        rows = self._history(client, 99000005)
+        assert self._outcomes(client, 99000005)["E", "T"] == 5
+        assert not [r for r in rows if r.codtur.startswith("2023")]
+
+    def test_both_courses_have_a_curriculum_with_requirements(self, client: Client) -> None:
+        with client.session() as s:
+            assert {c.codcur for c in s.scalars(select(CURRICULOGR))} == {BCC, MATHEMATICS}
+            assert {r.codcur for r in s.scalars(select(REQUISITOGR))} == {BCC, MATHEMATICS}
+
+
+class TestStudentFormat:
+    def test_numbers_and_names_are_unique(self) -> None:
+        everyone = read_students()
+        assert len({s.number for s in everyone}) == len({s.name for s in everyone}) == len(everyone)
+
+    def test_the_files_are_as_the_export_writes_them(self) -> None:
+        folder = Path(__file__).parents[2] / "src/pyreplicado/sample/students"
+        files = {path.read_text(encoding="utf-8") for path in folder.glob("*.json")}
+        assert files == {as_json(student) for student in read_students()}
+
+    def test_a_real_looking_number_is_refused(self) -> None:
+        with pytest.raises(ValidationError, match="greater than 99000000"):
+            Student(12345678, "Someone", "A case", "2024-01-01", [])
+
+    def test_an_unknown_outcome_is_refused(self) -> None:
+        with pytest.raises(ValidationError, match="Input should be 'passed'"):
+            Entry("MAC0110", "2024.1", "exploded")  # type: ignore[arg-type]
+
+    def test_every_outcome_is_stored_differently(self) -> None:
+        assert len(set(OUTCOMES.values())) == len(OUTCOMES)
+
+    def test_a_subject_missing_from_the_catalog_says_what_to_do(self) -> None:
+        student = Student(99000050, "X", "A case", "2024-01-01", [Entry("MAC0110", None, "passed")])
+        with pytest.raises(ValueError, match=r"MAC0110 .*export_sample"):
+            people_rows([student], versions={})

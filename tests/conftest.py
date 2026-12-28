@@ -9,8 +9,6 @@ if TYPE_CHECKING:
 import pytest
 
 os.environ.setdefault("PYREPLICADO_MODE", "fake")
-os.environ.setdefault("PYREPLICADO_FAKE_ROWS", "50")
-os.environ.setdefault("PYREPLICADO_FAKE_SEED", "42")
 
 from pyreplicado import Client
 

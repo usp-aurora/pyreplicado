@@ -24,8 +24,7 @@ sync-schema:
 	@echo "Done. Next steps:"
 	@echo "  1. git diff src/pyreplicado/schema/_generated.py"
 	@echo "  2. Update schema/__init__.py if tables changed"
-	@echo "  3. Update factories/factories.py to match new columns"
-	@echo "  4. make ci"
+	@echo "  3. make ci"
 
 # ── Code quality ──────────────────────────────────────────────────────────────
 
