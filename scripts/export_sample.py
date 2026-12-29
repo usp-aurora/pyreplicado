@@ -4,8 +4,9 @@
 
 It covers the curricula in COURSES with their requirements, and every active
 subject of USP. An inactive subject is there only if a curriculum, a requirement
-or a student in `students/` points to it. Descriptions are most of the size, so
-only the subjects of the IME keep theirs.
+or a student in `students/` points to it. The long texts (TEXTS: objectives and
+syllabus) of all of USP are about 30 MB, so only these subjects keep theirs: those
+of the IME, those of the curricula and those a student took.
 
 This repository is public. Only the columns listed below leave the database:
 the catalog tables also hold the USP numbers of who edited each row.
@@ -33,10 +34,12 @@ COLUMNS = {
     "CURSOGR": "codcur codclg sglclg dtaatvcur tipcur nomcur",
     "HABILITACAOGR": "codcur codhab dtaatvhab tiphab numvaghab nomhab perhab",
     "CURRICULOGR": "codcrl codcur codhab dtainicrl dtafimcrl duridlcur durmincurusp durmaxcurusp",
-    "DISCIPLINAGR": "coddis verdis nomdis creaul cretrb dtaatvdis dtadtvdis tipdis objdis",
+    "DISCIPLINAGR": "coddis verdis nomdis creaul cretrb dtaatvdis dtadtvdis tipdis"
+    " objdis pgmrsudis pgmdis",
     "GRADECURRICULAR": "codcrl coddis verdis numsemidl tipobg",
     "REQUISITOGR": "coddis verdis codcur codhab numgrpreq coddisreq verdisreq tipreq stamtrrcp",
 }
+TEXTS = ("objdis", "pgmrsudis", "pgmdis")
 
 
 def plain(value: object) -> object:
@@ -92,9 +95,12 @@ def main() -> None:
         used = {(row[1], row[2]) for row in grades[1]} | set(in_force.items())
         used |= {(r[0], r[1]) for r in requirements[1]} | {(r[5], r[6]) for r in requirements[1]}
         subjects = [row for row in versions if (row[0], row[1]) in used]
+        with_texts = taken | {row[1] for row in grades[1]}
+        texts = [columns.index(name) for name in TEXTS]
         for row in subjects:
-            if not row[0].startswith(IME):
-                row[-1] = None  # objdis
+            if not row[0].startswith(IME) and row[0] not in with_texts:
+                for i in texts:
+                    row[i] = None
 
         write(
             SAMPLE / "catalog.json",

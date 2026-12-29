@@ -528,7 +528,8 @@ and students no history, so consumers wrote their own fake data and skipped this
 library.
 
 - `catalog.json`: public data, exported by `scripts/export_sample.py`. Only the
-  columns listed there leave the database.
+  columns listed there leave the database. The long texts of a subject (objectives and
+  syllabus) are kept only for the IME, the curricula and the students' subjects.
 - `students/`: one file per student, with their subjects, terms and grades, under
   invented names and numbers. Most are invented, one per situation worth testing; a
   real history needs the person's consent.

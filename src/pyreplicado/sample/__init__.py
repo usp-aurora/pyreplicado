@@ -2,7 +2,8 @@
 
 - `catalog.json`: real, public data (what JupiterWeb shows): the BCC and the
   mathematics course, their curricula, subjects and requirements, and every
-  active subject of USP (with a description only for those of the IME).
+  active subject of USP (with objectives and syllabus only for those of the IME,
+  of the curricula and of the students).
   Written by `scripts/export_sample.py`; do not edit it.
 - `students/`: one file per student, with their subjects, terms and grades. The
   names and the numbers are always invented; a real history needs consent.

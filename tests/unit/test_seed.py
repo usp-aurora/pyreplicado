@@ -210,6 +210,15 @@ class TestSample:
         for content in json.loads(path.read_text(encoding="utf-8")).values():
             assert not [column for column in content["columns"] if column.startswith("codpes")]
 
+    def test_the_subjects_of_the_curricula_have_their_texts(self, client: Client) -> None:
+        texts = (DISCIPLINAGR.objdis, DISCIPLINAGR.pgmrsudis, DISCIPLINAGR.pgmdis)
+        with client.session() as s:
+            in_curricula = set(s.scalars(select(GRADECURRICULAR.coddis)))
+            for text in texts:
+                having = set(s.scalars(select(DISCIPLINAGR.coddis).where(text != "")))
+                # A few have none in Replicado either.
+                assert len(in_curricula & having) > 0.8 * len(in_curricula)
+
     def test_every_student_is_active_in_the_bcc(self, client: Client) -> None:
         with client.session() as s:
             query = select(VINCULOPESSOAUSP).where(VINCULOPESSOAUSP.tipvin.like("ALUNOGR%"))
