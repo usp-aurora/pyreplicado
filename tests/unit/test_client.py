@@ -1,10 +1,21 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from unittest.mock import patch
 
 import pytest
 
-from pyreplicado import CURSOGR, PERIODOHORARIO, REQUISITOGR, Client, select, text
+from pyreplicado import (
+    CURSOGR,
+    HISTESCOLARGR,
+    PERIODOHORARIO,
+    REQUISITOGR,
+    Client,
+    create_engine,
+    select,
+    text,
+)
 
 
 class TestFakeMode:
@@ -48,6 +59,71 @@ class TestFakeMode:
                 assert session.scalars(select(CURSOGR)).all() == []
         finally:
             client.close()
+
+
+class TestSampleUpdates:
+    NINA = 99000008
+
+    def _outcomes(self, client: Client) -> dict[tuple[str, str], str]:
+        query = select(HISTESCOLARGR).where(HISTESCOLARGR.codpes == self.NINA)
+        with client.session() as session:
+            return {
+                (r.coddis.strip(), r.codtur[:5]): f"{r.stamtr}{(r.rstfim or '').strip()}"
+                for r in session.scalars(query)
+            }
+
+    def test_a_history_moves_forward_and_back(self) -> None:
+        with closing(Client(mode="fake")) as client:
+            start = self._outcomes(client)
+            client.show_sample_updates(self.NINA, 1)
+            graded = self._outcomes(client)
+            client.show_sample_updates(self.NINA, 4)
+            end = self._outcomes(client)
+            client.show_sample_updates(self.NINA, 0)
+            assert self._outcomes(client) == start
+
+        assert start["MAC0209", "20261"] == "M" and graded["MAC0209", "20261"] == "MA"
+        assert graded["MAT2454", "20261"] == end["MAT2454", "20261"] == "MRN"
+        assert end["MAT2454", "20262"] == "MA" and end["MAC0350", "20262"] == "ET"
+        assert graded.keys() == start.keys() < end.keys()
+
+    def test_other_students_and_clients_do_not_change(self, client: Client) -> None:
+        def others(c: Client) -> int:
+            with c.session() as s:
+                query = select(HISTESCOLARGR).where(HISTESCOLARGR.codpes != self.NINA)
+                return len(s.scalars(query).all())
+
+        with closing(Client(mode="fake")) as moved:
+            moved.show_sample_updates(self.NINA, 2)
+            assert others(moved) == others(client)
+            assert self._outcomes(moved) != self._outcomes(client)
+
+    def test_sessions_stay_read_only(self) -> None:
+        with closing(Client(mode="fake")) as client:
+            client.show_sample_updates(self.NINA, 1)
+            with pytest.raises(PermissionError), client.session() as session:
+                session.execute(text("DELETE FROM HISTESCOLARGR"))
+
+    def test_refuses_what_the_sample_does_not_have(self, client: Client) -> None:
+        with pytest.raises(ValueError, match="has 4 updates, not 5"):
+            client.show_sample_updates(self.NINA, 5)
+        with pytest.raises(ValueError, match="not a student"):
+            client.show_sample_updates(1, 1)
+
+    def test_only_the_sample_can_change(self) -> None:
+        for client in (Client(mode="fake", rows=[]), _real()):
+            with closing(client), pytest.raises(RuntimeError, match="fake mode"):
+                client.show_sample_updates(self.NINA, 1)
+
+
+def _real() -> Client:
+    """A real-mode client that never reaches a network."""
+    engine = create_engine("sqlite://")
+    with (
+        patch("pyreplicado.client.create_engine", return_value=engine),
+        pytest.warns(UserWarning),
+    ):
+        return Client(mode="real", database_url="mssql+pyodbc://nowhere")
 
 
 class TestSession:

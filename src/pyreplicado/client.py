@@ -74,8 +74,13 @@ class Client:
         }
         settings = Settings.model_validate(overrides)
 
+        # Fake mode only: the way around the read-only rule, for `show_sample_updates`.
+        self._sample_writer: Engine | None = None
         if settings.mode == "fake":
-            self._engine = self._build_fake_engine(settings, rows)
+            url = f"sqlite:///file:pyreplicado-{uuid4().hex}?mode=memory&cache=shared&uri=true"
+            self._engine = self._build_fake_engine(url, settings, rows)
+            if rows is None:
+                self._sample_writer = self._open_fake_engine(url, settings)
         else:
             self._engine = self._build_real_engine(settings)
         self._enforce_read_only()
@@ -96,7 +101,9 @@ class Client:
             echo=settings.sql_echo,
         )
 
-    def _build_fake_engine(self, settings: Settings, rows: Iterable[Base] | None) -> Engine:
+    def _build_fake_engine(
+        self, url: str, settings: Settings, rows: Iterable[Base] | None
+    ) -> Engine:
         from sqlalchemy.dialects.sqlite.base import SQLiteTypeCompiler
 
         from pyreplicado.sample.rows import load_sample
@@ -107,12 +114,24 @@ class Client:
         SQLiteTypeCompiler.visit_TIMESTAMP = lambda self, type_, **kw: "BLOB"  # type: ignore[method-assign]
         SQLiteTypeCompiler.visit_TINYINT = lambda self, type_, **kw: "INTEGER"  # type: ignore[attr-defined]
 
-        # A named in-memory database, shared by the connections of this engine only.
+        engine = self._open_fake_engine(url, settings)
+        Base.metadata.create_all(engine)
+        if rows is None:
+            load_sample(engine)
+        else:
+            with Session(engine, expire_on_commit=False) as session:
+                session.add_all(rows)
+                session.commit()
+        return engine
+
+    @staticmethod
+    def _open_fake_engine(url: str, settings: Settings) -> Engine:
+        # A named in-memory database, shared by the connections of this client only.
         # A plain "sqlite://" gives each thread its own, empty, database, and one
         # connection for all the threads mixes up their results. The database lives
         # while the pool keeps a connection open, that is, until close().
         engine = create_engine(
-            f"sqlite:///file:pyreplicado-{uuid4().hex}?mode=memory&cache=shared&uri=true",
+            url,
             echo=settings.sql_echo,
             poolclass=QueuePool,
             connect_args={"check_same_thread": False},
@@ -125,13 +144,6 @@ class Client:
             if isinstance(dbapi_conn, sqlite3.Connection):
                 dbapi_conn.create_collation("Latin1_General_CS_AS", lambda a, b: (a > b) - (a < b))
 
-        Base.metadata.create_all(engine)
-        if rows is None:
-            load_sample(engine)
-        else:
-            with Session(engine, expire_on_commit=False) as session:
-                session.add_all(rows)
-                session.commit()
         return engine
 
     def _enforce_read_only(self) -> None:
@@ -168,6 +180,22 @@ class Client:
         finally:
             sess.close()
 
+    def show_sample_updates(self, codpes: int, updates: int) -> None:
+        """
+        Sample data only: make a student's history what it is after the first
+        `updates` of their updates (`pyreplicado.sample.student.Student.updates`),
+        as if USP had just changed it. 0 is the start; any order is allowed.
+        """
+        from pyreplicado.sample.rows import replace_history
+        from pyreplicado.sample.student import read_students
+
+        if self._sample_writer is None:
+            raise RuntimeError("Only the sample data of the fake mode has updates to show.")
+        student = next((s for s in read_students() if s.number == codpes), None)
+        if student is None:
+            raise ValueError(f"{codpes} is not a student of the sample")
+        replace_history(self._sample_writer, student.after(updates))
+
     def close(self) -> None:
         """
         Dispose the underlying SQLAlchemy Engine and release DB resources.
@@ -177,3 +205,5 @@ class Client:
         """
         # dispose closes all connections and frees underlying resources
         self._engine.dispose()
+        if self._sample_writer is not None:
+            self._sample_writer.dispose()

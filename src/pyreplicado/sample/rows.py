@@ -12,7 +12,7 @@ from importlib import resources
 import json
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import CHAR, insert
+from sqlalchemy import CHAR, delete, insert
 
 from pyreplicado.sample.student import OUTCOMES, read_students
 from pyreplicado.schema import Base
@@ -20,7 +20,7 @@ from pyreplicado.schema import Base
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    from sqlalchemy import Column, Engine
+    from sqlalchemy import Column, Connection, Engine
 
     from pyreplicado.sample.student import Student
 
@@ -73,53 +73,67 @@ def _link(number: int, name: str, kind: str, started: str, **more: object) -> di
     }
 
 
+def _history_rows(
+    student: Student, versions: dict[str, int]
+) -> tuple[list[dict[str, Any]], dict[tuple[str, str], dict[str, Any]]]:
+    """The student's lines of HISTESCOLARGR, and the classes they were in."""
+    history = []
+    classes: dict[tuple[str, str], dict[str, Any]] = {}
+    used: set[tuple[int, str, str]] = set()
+    for entry in student.history:
+        if entry.subject not in versions:
+            raise ValueError(
+                f"{student.name}: {entry.subject} is not in catalog.json."
+                " Run scripts/export_sample.py to add it."
+            )
+        version = versions[entry.subject]
+        code, begins = NO_CLASS, student.started
+        if entry.term is not None:
+            begins = _start_of(entry.term)
+            group = 45
+            code = f"{entry.term.replace('.', '')}{group}"
+            while (entry.program, entry.subject, code) in used:  # two classes in one term
+                group += 1
+                code = f"{entry.term.replace('.', '')}{group}"
+            classes[entry.subject, code] = {
+                "coddis": entry.subject,
+                "verdis": version,
+                "codtur": code,
+                "tiptur": "Teórica",
+                "numvagtur": 60,
+                "dtainitur": begins,
+                "statur": "C",
+                "tipmtr": "N",
+            }
+        used.add((entry.program, entry.subject, code))
+        stamtr, rstfim = OUTCOMES[entry.outcome]
+        history.append(
+            {
+                "codpes": student.number,
+                "codpgm": entry.program,
+                "coddis": entry.subject,
+                "verdis": version,
+                "codtur": code,
+                "dtacrihst": begins,
+                "stamtr": stamtr,
+                "rstfim": rstfim,
+                "notfim": entry.grade,
+            }
+        )
+    return history, classes
+
+
 def people_rows(students: Iterable[Student], versions: dict[str, int]) -> Rows:
     links, history = [], []
     classes: dict[tuple[str, str], dict[str, Any]] = {}
     for student in students:
         bcc = {"codcurgrd": BCC, "codhab": 0, "codclg": 45, "sglclg": "CG", "tiping": "Vestibular"}
         links.append(_link(student.number, student.name, "ALUNOGR", student.started, **bcc))
-        used: set[tuple[int, str, str]] = set()
-        for entry in student.history:
-            if entry.subject not in versions:
-                raise ValueError(
-                    f"{student.name}: {entry.subject} is not in catalog.json."
-                    " Run scripts/export_sample.py to add it."
-                )
-            version = versions[entry.subject]
-            code, begins = NO_CLASS, student.started
-            if entry.term is not None:
-                begins = _start_of(entry.term)
-                group = 45
-                code = f"{entry.term.replace('.', '')}{group}"
-                while (entry.program, entry.subject, code) in used:  # two classes in one term
-                    group += 1
-                    code = f"{entry.term.replace('.', '')}{group}"
-                classes[entry.subject, code] = {
-                    "coddis": entry.subject,
-                    "verdis": version,
-                    "codtur": code,
-                    "tiptur": "Teórica",
-                    "numvagtur": 60,
-                    "dtainitur": begins,
-                    "statur": "C",
-                    "tipmtr": "N",
-                }
-            used.add((entry.program, entry.subject, code))
-            stamtr, rstfim = OUTCOMES[entry.outcome]
-            history.append(
-                {
-                    "codpes": student.number,
-                    "codpgm": entry.program,
-                    "coddis": entry.subject,
-                    "verdis": version,
-                    "codtur": code,
-                    "dtacrihst": begins,
-                    "stamtr": stamtr,
-                    "rstfim": rstfim,
-                    "notfim": entry.grade,
-                }
-            )
+        lines, attended = _history_rows(student, versions)
+        history += lines
+        classes |= attended
+        if student.updates:  # the classes of the updates exist from the start
+            classes |= _history_rows(student.after(len(student.updates)), versions)[1]
     links += [_link(number, name, "SERVIDOR", "2010-03-01") for number, name in TEACHERS]
     teaching = []
     for i, ((subject, code), row) in enumerate(sorted(classes.items())):
@@ -149,24 +163,45 @@ def people_rows(students: Iterable[Student], versions: dict[str, int]) -> Rows:
     }
 
 
-def sample_rows() -> Rows:
-    """Every row of the sample, by table, still in the readable form of the files."""
-    catalog: Rows = {
-        table: [dict(zip(content["columns"], row, strict=True)) for row in content["rows"]]
-        for table, content in _read_catalog().items()
-    }
-    # Classes point to the version of the subject in force.
+def _versions(catalog: Rows) -> dict[str, int]:
+    """The version in force of each subject, which classes point to."""
     versions: dict[str, int] = {}
     for subject in catalog["DISCIPLINAGR"]:
         if subject["dtaatvdis"]:
             code = subject["coddis"]
             versions[code] = max(versions.get(code, 0), subject["verdis"])
-    return catalog | people_rows(read_students(), versions)
+    return versions
+
+
+def _catalog_rows() -> Rows:
+    return {
+        table: [dict(zip(content["columns"], row, strict=True)) for row in content["rows"]]
+        for table, content in _read_catalog().items()
+    }
+
+
+def sample_rows() -> Rows:
+    """Every row of the sample, by table, still in the readable form of the files."""
+    catalog = _catalog_rows()
+    return catalog | people_rows(read_students(), _versions(catalog))
+
+
+def _load(connection: Connection, name: str, rows: list[dict[str, Any]]) -> None:
+    table = Base.metadata.tables[name]
+    stored = [{k: _as_stored(table.c[k], v) for k, v in row.items()} for row in rows]
+    connection.execute(insert(table), stored)
 
 
 def load_sample(engine: Engine) -> None:
     with engine.begin() as connection:
         for name, rows in sample_rows().items():
-            table = Base.metadata.tables[name]
-            stored = [{k: _as_stored(table.c[k], v) for k, v in row.items()} for row in rows]
-            connection.execute(insert(table), stored)
+            _load(connection, name, rows)
+
+
+def replace_history(engine: Engine, student: Student) -> None:
+    """Make the sample's history of this student the one given."""
+    lines, _ = _history_rows(student, _versions(_catalog_rows()))
+    history = Base.metadata.tables["HISTESCOLARGR"]
+    with engine.begin() as connection:
+        connection.execute(delete(history).where(history.c.codpes == student.number))
+        _load(connection, "HISTESCOLARGR", lines)

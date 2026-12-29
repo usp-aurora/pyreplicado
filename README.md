@@ -136,6 +136,7 @@ A small piece of USP that fits together, the same on every run:
 | `99000005` | Tânia Trancou e Voltou | Withdrew from a semester, was away for a year, is active again |
 | `99000006` | Lia Ligeira | Up to 32 credits a semester, almost done in the seventh |
 | `99000007` | Davi Devagar | 12 credits a semester, in the eleventh with subjects still to take |
+| `99000008` | Nina Novidade | Her history changes in four updates: grades, enrollments, a withdrawal |
 
 The credits per semester follow the spread found in the BCC (lecture credits, counts of December 2026): the median is 24 to 26 in the first year and 15 to 18 from the fifth semester on, and only 5% ever took 32 or more in one semester.
 
@@ -171,6 +172,18 @@ Each student is a file in `src/pyreplicado/sample/students/`, and every file the
 3. Read the file, add the student to the table above, and run `make ci`.
 
 The format keeps the outcome of each subject, not the whole row: class codes and subject versions are rebuilt. If the case you want depends on them, extend `Entry`. For now, only active students of the BCC fit.
+
+### A history that changes
+
+A student may have `updates`: what USP changes in their history later, one step at a time. The sample starts before the first. To test what your code does when a history changes, move the student forward (or back) and read again:
+
+```python
+client = Client(mode="fake")
+client.show_sample_updates(99000008, 1)  # after the first update
+client.show_sample_updates(99000008, 0)  # back to the start
+```
+
+Each update is `{"about": "...", "entries": [...]}`. An entry replaces the line with the same subject, term and program, and any other is a new line. In real mode the method raises `RuntimeError`: Replicado is never written to. The step lives in the client's memory, so a new `Client` starts from the beginning.
 
 ### Testing your own code
 

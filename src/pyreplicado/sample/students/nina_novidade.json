@@ -1,0 +1,59 @@
+{
+  "number": 99000008,
+  "name": "Nina Novidade",
+  "about": "Her history changes: grades, enrollments, a withdrawal",
+  "started": "2025-01-27",
+  "history": [
+    {"subject": "MAC0101", "term": "2025.1", "outcome": "passed", "grade": 8.4},
+    {"subject": "MAC0105", "term": "2025.1", "outcome": "passed", "grade": 6.9},
+    {"subject": "MAC0110", "term": "2025.1", "outcome": "passed", "grade": 9.1},
+    {"subject": "MAC0329", "term": "2025.1", "outcome": "passed", "grade": 7.3},
+    {"subject": "MAT0112", "term": "2025.1", "outcome": "passed", "grade": 6.0},
+    {"subject": "MAT2453", "term": "2025.1", "outcome": "passed", "grade": 5.2},
+    {"subject": "MAC0121", "term": "2025.2", "outcome": "passed", "grade": 8.0},
+    {"subject": "MAC0216", "term": "2025.2", "outcome": "passed", "grade": 8.8},
+    {"subject": "MAC0239", "term": "2025.2", "outcome": "passed", "grade": 7.1},
+    {"subject": "MAE0119", "term": "2025.2", "outcome": "passed", "grade": 6.5},
+    {"subject": "MAT2454", "term": "2025.2", "outcome": "failed", "grade": 3.4},
+    {"subject": "MAC0209", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAC0210", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAC0323", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAC0327", "term": "2026.1", "outcome": "enrolled"},
+    {"subject": "MAT2454", "term": "2026.1", "outcome": "enrolled"}
+  ],
+  "updates": [
+    {
+      "about": "Grades of 2026.1: three passed, one failed, one still missing",
+      "entries": [
+        {"subject": "MAC0209", "term": "2026.1", "outcome": "passed", "grade": 7.7},
+        {"subject": "MAC0323", "term": "2026.1", "outcome": "passed", "grade": 8.2},
+        {"subject": "MAC0327", "term": "2026.1", "outcome": "passed", "grade": 9.0},
+        {"subject": "MAT2454", "term": "2026.1", "outcome": "failed", "grade": 4.1}
+      ]
+    },
+    {
+      "about": "Enrollments of 2026.2",
+      "entries": [
+        {"subject": "MAC0338", "term": "2026.2", "outcome": "enrolled"},
+        {"subject": "MAC0350", "term": "2026.2", "outcome": "enrolled"},
+        {"subject": "MAC0444", "term": "2026.2", "outcome": "enrolled"},
+        {"subject": "MAT2454", "term": "2026.2", "outcome": "enrolled"}
+      ]
+    },
+    {
+      "about": "The missing grade of 2026.1, and a withdrawal",
+      "entries": [
+        {"subject": "MAC0210", "term": "2026.1", "outcome": "passed", "grade": 6.3},
+        {"subject": "MAC0350", "term": "2026.2", "outcome": "withdrawn"}
+      ]
+    },
+    {
+      "about": "Grades of 2026.2: two passed, one failed by absence",
+      "entries": [
+        {"subject": "MAC0338", "term": "2026.2", "outcome": "passed", "grade": 7.4},
+        {"subject": "MAC0444", "term": "2026.2", "outcome": "failed by absence", "grade": 0.0},
+        {"subject": "MAT2454", "term": "2026.2", "outcome": "passed", "grade": 5.8}
+      ]
+    }
+  ]
+}
