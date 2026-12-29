@@ -180,6 +180,17 @@ class Client:
         finally:
             sess.close()
 
+    def sample_updates(self, codpes: int) -> list[str]:
+        """
+        What each update of a student of the sample does, in order. Empty for
+        anyone else, and always in real mode.
+        """
+        from pyreplicado.sample.student import read_students
+
+        if self._sample_writer is None:
+            return []
+        return [u.about for s in read_students() if s.number == codpes for u in s.updates]
+
     def show_sample_updates(self, codpes: int, updates: int) -> None:
         """
         Sample data only: make a student's history what it is after the first

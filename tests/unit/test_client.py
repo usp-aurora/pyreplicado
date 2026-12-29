@@ -110,6 +110,12 @@ class TestSampleUpdates:
         with pytest.raises(ValueError, match="not a student"):
             client.show_sample_updates(1, 1)
 
+    def test_says_what_each_update_does(self, client: Client) -> None:
+        assert len(client.sample_updates(self.NINA)) == 4
+        assert client.sample_updates(99000001) == client.sample_updates(1) == []
+        with closing(_real()) as real:
+            assert real.sample_updates(self.NINA) == []
+
     def test_only_the_sample_can_change(self) -> None:
         for client in (Client(mode="fake", rows=[]), _real()):
             with closing(client), pytest.raises(RuntimeError, match="fake mode"):

@@ -52,7 +52,7 @@ class Entry:
 class Update:
     """What USP changes in a history at once, for testing what comes after."""
 
-    about: str
+    about: str  # in Portuguese: applications show it to who is testing
     # A line replaces the one with the same subject, term and program; others are new.
     entries: Annotated[list[Entry], Field(min_length=1)]
 

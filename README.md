@@ -179,11 +179,12 @@ A student may have `updates`: what USP changes in their history later, one step 
 
 ```python
 client = Client(mode="fake")
+client.sample_updates(99000008)          # what each update does, in order
 client.show_sample_updates(99000008, 1)  # after the first update
 client.show_sample_updates(99000008, 0)  # back to the start
 ```
 
-Each update is `{"about": "...", "entries": [...]}`. An entry replaces the line with the same subject, term and program, and any other is a new line. In real mode the method raises `RuntimeError`: Replicado is never written to. The step lives in the client's memory, so a new `Client` starts from the beginning.
+Each update is `{"about": "...", "entries": [...]}`, with `about` in Portuguese, because applications show it to who is testing. An entry replaces the line with the same subject, term and program, and any other is a new line. In real mode the method raises `RuntimeError`: Replicado is never written to. The step lives in the client's memory, so a new `Client` starts from the beginning.
 
 ### Testing your own code
 

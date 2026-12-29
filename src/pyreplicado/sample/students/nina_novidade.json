@@ -23,7 +23,7 @@
   ],
   "updates": [
     {
-      "about": "Grades of 2026.1: three passed, one failed, one still missing",
+      "about": "Notas de 2026.1: três aprovações, uma reprovação e uma nota que ainda falta",
       "entries": [
         {"subject": "MAC0209", "term": "2026.1", "outcome": "passed", "grade": 7.7},
         {"subject": "MAC0323", "term": "2026.1", "outcome": "passed", "grade": 8.2},
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "about": "Enrollments of 2026.2",
+      "about": "Matrícula em 2026.2: uma planejada ficou de fora, uma veio sem planejar",
       "entries": [
         {"subject": "MAC0338", "term": "2026.2", "outcome": "enrolled"},
         {"subject": "MAC0350", "term": "2026.2", "outcome": "enrolled"},
@@ -41,14 +41,14 @@
       ]
     },
     {
-      "about": "The missing grade of 2026.1, and a withdrawal",
+      "about": "Sai a nota que faltava, e um trancamento",
       "entries": [
         {"subject": "MAC0210", "term": "2026.1", "outcome": "passed", "grade": 6.3},
         {"subject": "MAC0350", "term": "2026.2", "outcome": "withdrawn"}
       ]
     },
     {
-      "about": "Grades of 2026.2: two passed, one failed by absence",
+      "about": "Notas de 2026.2: duas aprovações e uma reprovação por falta",
       "entries": [
         {"subject": "MAC0338", "term": "2026.2", "outcome": "passed", "grade": 7.4},
         {"subject": "MAC0444", "term": "2026.2", "outcome": "failed by absence", "grade": 0.0},
