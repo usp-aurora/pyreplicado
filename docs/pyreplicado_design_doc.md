@@ -535,6 +535,10 @@ library.
 - `student.py`: the format of those files.
 - `rows.py`: turns the catalog and the students into rows, and loads them.
 
+A student may also have `updates`, later changes to their history.
+`Client.show_sample_updates` moves one student between them, through a second engine
+that only fake mode has: the read-only rule of `session()` has no exception.
+
 Values are kept readable in the files; the loader pads `CHAR` columns and parses
 dates and decimals, so that rows look as they do in the real database.
 
